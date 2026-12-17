@@ -4,9 +4,9 @@
   "description": "Forgex Systems CRM \u2014 client relationship management platform",
   "private": true,
   "scripts": {
-    "dev": "node init && cross-env NODE_OPTIONS=--max-http-header-size=32768 next dev",
-    "build": "node init && next build",
-    "start": "node init && next start",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "lint": "next lint"
   },
   "dependencies": {
@@ -38,7 +38,6 @@
     "@tiptap/react": "^3.30.0",
     "@tiptap/starter-kit": "^3.30.0",
     "clsx": "^2.1.1",
-    "cross-env": "^10.1.0",
     "date-fns": "^4.4.0",
     "framer-motion": "^13.1.0",
     "html2pdf.js": "^0.14.0",
