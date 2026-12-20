@@ -90,6 +90,7 @@ export function ProspectsTable({
               <th className="px-3 py-2">Email</th>
               <th className="px-3 py-2">Country</th>
               <th className="px-3 py-2">Source</th>
+              <th className="px-3 py-2">Signal</th>
               <th className="px-3 py-2">Score</th>
               <th className="px-3 py-2">Status</th>
             </tr>
@@ -117,6 +118,7 @@ export function ProspectsTable({
                   <td className="px-3 py-2">{lead.email ?? '—'}</td>
                   <td className="px-3 py-2">{lead.country ?? '—'}</td>
                   <td className="px-3 py-2">{getSourceLabel(lead.source)}</td>
+                  <td className="px-3 py-2">{lead.source_signal ?? '—'}</td>
                   <td className="px-3 py-2" title={JSON.stringify(lead.score_breakdown ?? [])}>
                     {score} · {tier}
                   </td>

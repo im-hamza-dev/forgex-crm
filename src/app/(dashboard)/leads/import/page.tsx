@@ -8,6 +8,8 @@ import { Button, toast } from '@/components/ui'
 import { fetchClient } from '@/lib/api/fetch-client'
 import { IMPORT_FIELDS, guessImportField, type ImportField } from '@/constants/import-fields'
 import { LEAD_SOURCES } from '@/constants/lead-sources'
+import { IMPORT_PRESETS } from '@/constants/import-presets'
+import { LEAD_SEGMENTS } from '@/constants/lead-signals'
 
 type CsvRow = Record<string, string>
 
@@ -20,9 +22,15 @@ export default function ImportLeadsPage() {
   const [name, setName] = useState('')
   const [source, setSource] = useState('csv_import')
   const [domainMatch, setDomainMatch] = useState<'skip' | 'add_contact'>('add_contact')
+  const [segment, setSegment] = useState('other')
+  const [subNiche, setSubNiche] = useState('')
+  const [transform, setTransform] = useState<'group_by_page' | undefined>()
+  const [presetId, setPresetId] = useState('')
   const [preview, setPreview] = useState<{
     counts: Record<string, number>
     rows: { index: number; status: string; reason?: string }[]
+    groupedFrom?: number
+    groupedTo?: number
   } | null>(null)
   const [progress, setProgress] = useState(0)
   const [summary, setSummary] = useState<Record<string, number> | null>(null)
@@ -69,7 +77,7 @@ export default function ImportLeadsPage() {
     try {
       const res = await fetchClient<{ data: typeof preview }>('/api/leads/import/preview', {
         method: 'POST',
-        body: JSON.stringify({ rows: mappedRows }),
+        body: JSON.stringify({ rows: mappedRows, transform }),
       })
       setPreview(res.data)
       setStep(3)
@@ -104,6 +112,9 @@ export default function ImportLeadsPage() {
               defaultSource: source,
               assigneeMode: 'none',
               domainMatch,
+              defaultSegment: segment,
+              defaultSubNiche: subNiche || undefined,
+              transform,
             },
           }),
         })
@@ -148,6 +159,45 @@ export default function ImportLeadsPage() {
       {step === 2 && (
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 flex flex-col gap-4">
           <p className="text-[13px] text-[var(--color-text-muted)]">{rows.length} rows from {filename}</p>
+          <select
+            className="h-[36px] px-2 rounded-lg border border-[var(--color-border)] text-[13px]"
+            value={presetId}
+            onChange={(e) => {
+              const preset = IMPORT_PRESETS.find((p) => p.id === e.target.value)
+              setPresetId(e.target.value)
+              if (!preset) return
+              setSource(preset.defaultSource)
+              setSegment(preset.defaultSegment)
+              setTransform(preset.transform)
+            }}
+          >
+            <option value="">No preset — map columns yourself</option>
+            {IMPORT_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-[12px] text-[var(--color-text-muted)]">
+            Sample CSVs were not provided, so presets set source, segment, and transform only. Map each column below.
+          </p>
+          <select
+            className="h-[36px] px-2 rounded-lg border border-[var(--color-border)] text-[13px]"
+            value={segment}
+            onChange={(e) => setSegment(e.target.value)}
+          >
+            {LEAD_SEGMENTS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+          <input
+            className="h-[36px] px-3 rounded-lg border border-[var(--color-border)] text-[13px]"
+            value={subNiche}
+            onChange={(e) => setSubNiche(e.target.value)}
+            placeholder="Sub-niche (optional)"
+          />
           {headers.map((header) => (
             <div key={header} className="flex items-center gap-3">
               <span className="w-[180px] text-[13px] truncate">{header}</span>
@@ -201,6 +251,11 @@ export default function ImportLeadsPage() {
 
       {step === 3 && preview && (
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 flex flex-col gap-3">
+          {preview.groupedFrom != null && (
+            <p className="text-[13px]">
+              {preview.groupedFrom} ads grouped into {preview.groupedTo} businesses
+            </p>
+          )}
           {Object.entries(preview.counts).map(([key, value]) => (
             <p key={key} className="text-[13px]">
               {key}: {value}

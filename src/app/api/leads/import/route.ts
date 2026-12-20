@@ -17,6 +17,9 @@ const schema = z.object({
     assigneeId: z.string().uuid().nullable().optional(),
     roundRobinIds: z.array(z.string().uuid()).optional(),
     domainMatch: z.enum(['skip', 'add_contact']),
+    defaultSegment: z.string().optional(),
+    defaultSubNiche: z.string().optional(),
+    transform: z.enum(['group_by_page']).optional(),
   }),
 })
 

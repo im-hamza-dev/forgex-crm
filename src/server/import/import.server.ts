@@ -16,6 +16,8 @@ import { rescoreLead } from '@/server/scoring/scoring.server'
 import { notifyImportCompleted } from '@/server/notifications/notifications.server'
 import type { CountryCode } from 'libphonenumber-js'
 import type { ImportField } from '@/constants/import-fields'
+import { classifyLandingPage } from '@/lib/leads/landing'
+import { buildSourceSignal } from '@/lib/leads/signal'
 
 export type MappedImportRow = Partial<Record<ImportField, string>>
 
@@ -27,6 +29,9 @@ export type ImportOptions = {
   assigneeId?: string | null
   roundRobinIds?: string[]
   domainMatch: 'skip' | 'add_contact'
+  defaultSegment?: string
+  defaultSubNiche?: string
+  transform?: 'group_by_page'
 }
 
 export type PreviewCounts = {
@@ -55,11 +60,41 @@ function contactName(row: MappedImportRow): string {
   return [row.first_name, row.last_name].filter(Boolean).join(' ').trim()
 }
 
+export function groupByPage(rows: MappedImportRow[]): MappedImportRow[] {
+  const groups = new Map<string, MappedImportRow[]>()
+  for (const row of rows) {
+    const key =
+      row.meta_page_id?.trim() ||
+      `${row.company ?? ''}::${normalizeDomain(row.landing_page_url ?? row.website) ?? ''}`
+    const list = groups.get(key) ?? []
+    list.push(row)
+    groups.set(key, list)
+  }
+  return [...groups.values()].map((group) => {
+    const first = { ...group[0]! }
+    first.meta_ads_count = String(group.length)
+    first.meta_ads_active = 'true'
+    const landingCounts = new Map<string, number>()
+    for (const row of group) {
+      const url = row.landing_page_url ?? row.website ?? ''
+      if (url) landingCounts.set(url, (landingCounts.get(url) ?? 0) + 1)
+    }
+    const topLanding = [...landingCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+    if (topLanding) first.landing_page_url = topLanding
+    const copy = group.find((row) => row.ad_copy_sample)?.ad_copy_sample
+    if (copy) first.ad_copy_sample = copy.slice(0, 500)
+    if (!first.company && first.meta_page_id) first.company = first.meta_page_id
+    return first
+  })
+}
+
 function isValidRow(row: MappedImportRow): boolean {
   const email = normalizeEmail(row.email)
   const phone = normalizePhone(row.phone, country())
   const linkedin = normalizeLinkedIn(row.linkedin_url)
-  const hasIdentity = Boolean(email || phone || linkedin)
+  const hasIdentity = Boolean(
+    email || phone || linkedin || row.website || row.landing_page_url || row.meta_page_id,
+  )
   const hasLabel = Boolean(row.company?.trim() || contactName(row))
   return hasIdentity && hasLabel
 }
@@ -91,11 +126,17 @@ async function loadLookups() {
   }
 }
 
-export async function previewImport(rows: MappedImportRow[]): Promise<{
+export async function previewImport(
+  rows: MappedImportRow[],
+  transform?: 'group_by_page',
+): Promise<{
   counts: PreviewCounts
   rows: PreviewRow[]
+  groupedFrom?: number
+  groupedTo?: number
 }> {
   await requireRole(['admin', 'manager'])
+  const sourceRows = transform === 'group_by_page' ? groupByPage(rows) : rows
   const lookups = await loadLookups()
   const seen = new Set<string>()
   const counts: PreviewCounts = {
@@ -109,8 +150,8 @@ export async function previewImport(rows: MappedImportRow[]): Promise<{
   }
   const preview: PreviewRow[] = []
 
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!
+  for (let i = 0; i < sourceRows.length; i++) {
+    const row = sourceRows[i]!
     if (!isValidRow(row)) {
       counts.invalid += 1
       preview.push({ index: i, status: 'invalid', reason: 'Missing email, phone, or LinkedIn, or missing company/name', row })
@@ -172,7 +213,12 @@ export async function previewImport(rows: MappedImportRow[]): Promise<{
     preview.push({ index: i, status: 'new', row })
   }
 
-  return { counts, rows: preview }
+  return {
+    counts,
+    rows: preview,
+    groupedFrom: transform === 'group_by_page' ? rows.length : undefined,
+    groupedTo: transform === 'group_by_page' ? sourceRows.length : undefined,
+  }
 }
 
 function nextAssignee(
@@ -218,7 +264,9 @@ export async function importChunk(input: {
     batchId = (data as { id: string }).id
   }
 
-  const preview = await previewImport(input.rows)
+  const workingRows =
+    input.options.transform === 'group_by_page' ? groupByPage(input.rows) : input.rows
+  const preview = await previewImport(workingRows)
   const lookups = await loadLookups()
   let imported = 0
   let merged = 0
@@ -281,6 +329,21 @@ export async function importChunk(input: {
       outreach_status: 'raw',
     })
 
+    const landing = classifyLandingPage(row.landing_page_url ?? row.website)
+    const signal = buildSourceSignal({
+      source_signal: row.source_signal,
+      meta_ads_active: row.meta_ads_active === 'true' || row.meta_ads_active === '1',
+      meta_ads_count: row.meta_ads_count ? Number(row.meta_ads_count) : null,
+      landing_page_type: landing.type,
+      has_booking_tool: landing.hasBookingTool,
+      google_rating: row.google_rating ? Number(row.google_rating) : null,
+      google_reviews_count: row.google_reviews_count ? Number(row.google_reviews_count) : null,
+      funding_stage: row.funding_stage,
+      funding_date: row.funding_date,
+      accelerator: row.accelerator,
+      accelerator_batch: row.accelerator_batch,
+    })
+
     const { data: created } = await service
       .from('leads')
       .insert({
@@ -310,6 +373,32 @@ export async function importChunk(input: {
         created_by: session.user.id,
         assigned_to: assigned,
         import_batch_id: batchId,
+        segment: row.segment || input.options.defaultSegment || 'other',
+        sub_niche: row.sub_niche || input.options.defaultSubNiche || null,
+        facebook_url: row.facebook_url ?? null,
+        source_signal: signal,
+        meta_ads_active: row.meta_ads_active === 'true' || row.meta_ads_active === '1',
+        meta_ads_count: row.meta_ads_count ? Number(row.meta_ads_count) : null,
+        meta_ads_last_seen: row.meta_ads_last_seen ?? null,
+        meta_page_id: row.meta_page_id ?? null,
+        meta_page_url: row.meta_page_url ?? null,
+        ad_library_url: row.ad_library_url ?? null,
+        ad_copy_sample: row.ad_copy_sample?.slice(0, 500) ?? null,
+        landing_page_url: row.landing_page_url ?? row.website ?? null,
+        landing_page_type: landing.type,
+        has_booking_tool: landing.hasBookingTool,
+        google_place_id: row.google_place_id ?? null,
+        google_rating: row.google_rating ? Number(row.google_rating) : null,
+        google_reviews_count: row.google_reviews_count ? Number(row.google_reviews_count) : null,
+        city: row.city ?? null,
+        address: row.address ?? null,
+        funding_stage: row.funding_stage ?? null,
+        funding_amount_usd: row.funding_amount_usd ? Number(row.funding_amount_usd) : null,
+        funding_date: row.funding_date ?? null,
+        accelerator: row.accelerator ?? null,
+        accelerator_batch: row.accelerator_batch ?? null,
+        investors: row.investors ?? null,
+        signal_payload: row,
       } as never)
       .select('id')
       .single()
