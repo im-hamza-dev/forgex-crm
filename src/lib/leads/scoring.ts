@@ -4,6 +4,7 @@ import {
   ICP_INDUSTRIES,
   MANAGER_TITLES,
   SCORE_WEIGHTS,
+  SEGMENT_SCORE_WEIGHTS,
   SOURCE_SCORE,
   TARGET_COUNTRIES,
   outreachTier,
@@ -36,6 +37,17 @@ export type ScoreableLead = {
   company?: string | null
   source?: string | null
   outreach_status?: string | null
+  segment?: string | null
+  meta_ads_active?: boolean | null
+  meta_ads_count?: number | null
+  landing_page_type?: string | null
+  has_booking_tool?: boolean | null
+  google_reviews_count?: number | null
+  google_rating?: number | null
+  funding_date?: string | null
+  accelerator_batch?: string | null
+  funding_stage?: string | null
+  email_status?: string | null
 }
 
 export type ScoreBreakdown = { rule: string; points: number }
@@ -78,9 +90,18 @@ export function scoreLead(lead: ScoreableLead): ScoreResult {
   }
 
   const domain = emailDomain(lead.email_normalized ?? lead.email)
-  if (domain) {
-    if (FREE_EMAIL_DOMAINS.has(domain)) add('Free email provider', SCORE_WEIGHTS.freeEmail)
-    else add('Valid business email', SCORE_WEIGHTS.businessEmail)
+  const emailStatus = lead.email_status ?? 'unverified'
+  if (emailStatus === 'unverified') {
+    if (domain) {
+      if (FREE_EMAIL_DOMAINS.has(domain)) add('Free email provider', SCORE_WEIGHTS.freeEmail)
+      else add('Valid business email', SCORE_WEIGHTS.businessEmail)
+    }
+  } else if (emailStatus === 'valid') {
+    add('Verified email', SEGMENT_SCORE_WEIGHTS.emailValid)
+  } else if (emailStatus === 'catch_all' || emailStatus === 'risky') {
+    add('Risky or catch-all email', SEGMENT_SCORE_WEIGHTS.emailRisky)
+  } else if (emailStatus === 'invalid') {
+    add('Invalid email', SEGMENT_SCORE_WEIGHTS.emailInvalid)
   }
   if (lead.phone_e164 || lead.phone) add('Has phone', SCORE_WEIGHTS.hasPhone)
   if (lead.linkedin_url) add('Has LinkedIn', SCORE_WEIGHTS.hasLinkedIn)
@@ -93,6 +114,31 @@ export function scoreLead(lead: ScoreableLead): ScoreResult {
   if (lead.outreach_status === 'replied') add('Replied', SCORE_WEIGHTS.replied)
   if (lead.outreach_status === 'booked') add('Booked', SCORE_WEIGHTS.booked)
   if (lead.outreach_status === 'dead') add('Bounced or dead', SCORE_WEIGHTS.bounced)
+
+  const segment = lead.segment ?? 'other'
+  if (segment === 'fitness' || segment === 'service') {
+    if (lead.meta_ads_active) add('Meta ads active', SEGMENT_SCORE_WEIGHTS.metaAdsActive)
+    if ((lead.meta_ads_count ?? 0) >= 5) add('Five or more Meta ads', SEGMENT_SCORE_WEIGHTS.metaAdsCount)
+    if (['linktree', 'instagram', 'facebook', 'whatsapp', 'none'].includes(lead.landing_page_type ?? '')) {
+      add('Weak landing page', SEGMENT_SCORE_WEIGHTS.weakLanding)
+    }
+    if (lead.has_booking_tool === false && lead.landing_page_type === 'website') {
+      add('Website without booking tool', SEGMENT_SCORE_WEIGHTS.noBookingTool)
+    }
+    if ((lead.google_reviews_count ?? 0) >= 30) add('30+ Google reviews', SEGMENT_SCORE_WEIGHTS.reviews30)
+    if ((lead.google_rating ?? 0) >= 4) add('Google rating 4+', SEGMENT_SCORE_WEIGHTS.rating4)
+  }
+  if (segment === 'saas') {
+    if (lead.funding_date) {
+      const days = (Date.now() - new Date(lead.funding_date).getTime()) / 86400000
+      if (days <= 90) add('Funded within 90 days', SEGMENT_SCORE_WEIGHTS.funded90)
+      else if (days <= 180) add('Funded within 180 days', SEGMENT_SCORE_WEIGHTS.funded180)
+    }
+    if (lead.accelerator_batch) add('Accelerator batch', SEGMENT_SCORE_WEIGHTS.accelerator6m)
+    if (['pre_seed', 'seed', 'accelerator'].includes(lead.funding_stage ?? '')) {
+      add('Early funding stage', SEGMENT_SCORE_WEIGHTS.earlyFunding)
+    }
+  }
 
   const raw = breakdown.reduce((sum, item) => sum + item.points, 0)
   const score = Math.max(0, Math.min(100, raw))

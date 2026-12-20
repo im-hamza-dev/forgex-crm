@@ -391,7 +391,24 @@ export async function updateLead(
   if (error) throw new SupabaseError(error.message)
 
   const lead = await enrichLeadWithProfiles(updated as Lead)
-  const scoreFields = ['job_title', 'industry', 'country', 'email', 'phone', 'source']
+  const scoreFields = [
+    'job_title',
+    'industry',
+    'country',
+    'email',
+    'phone',
+    'source',
+    'segment',
+    'meta_ads_active',
+    'meta_ads_count',
+    'landing_page_url',
+    'landing_page_type',
+    'google_rating',
+    'google_reviews_count',
+    'funding_stage',
+    'funding_date',
+    'email_status',
+  ]
   if (scoreFields.some((field) => field in data)) {
     const { rescoreLead } = await import('@/server/scoring/scoring.server')
     await rescoreLead(id)

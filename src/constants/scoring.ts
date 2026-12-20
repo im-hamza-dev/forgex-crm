@@ -72,6 +72,22 @@ export const DECISION_MAKER_TITLES = [
 
 export const MANAGER_TITLES = ['manager', 'lead', 'head']
 
+export const SEGMENT_SCORE_WEIGHTS = {
+  metaAdsActive: 20,
+  metaAdsCount: 5,
+  weakLanding: 15,
+  noBookingTool: 10,
+  reviews30: 10,
+  rating4: 5,
+  funded90: 25,
+  funded180: 10,
+  accelerator6m: 15,
+  earlyFunding: 10,
+  emailValid: 10,
+  emailRisky: -5,
+  emailInvalid: -40,
+} as const
+
 export function outreachTier(score: number): 'hot' | 'warm' | 'cold' {
   if (score >= 70) return 'hot'
   if (score >= 40) return 'warm'
