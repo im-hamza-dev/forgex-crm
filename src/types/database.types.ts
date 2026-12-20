@@ -1133,6 +1133,7 @@ export type Database = {
           full_name: string | null
           id: string
           is_active: boolean
+          deactivated_at: string | null
           role: Database["public"]["Enums"]["team_role"]
           updated_at: string
         }
@@ -1143,6 +1144,7 @@ export type Database = {
           full_name?: string | null
           id: string
           is_active?: boolean
+          deactivated_at?: string | null
           role?: Database["public"]["Enums"]["team_role"]
           updated_at?: string
         }
@@ -1153,6 +1155,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_active?: boolean
+          deactivated_at?: string | null
           role?: Database["public"]["Enums"]["team_role"]
           updated_at?: string
         }

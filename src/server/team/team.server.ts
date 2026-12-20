@@ -18,6 +18,9 @@ export interface TeamMember {
   created_at: string
   updated_at: string
   status: 'active' | 'inactive'
+  open_leads: number
+  open_tasks: number
+  last_sign_in_at: string | null
 }
 
 export interface PendingInvite {
@@ -40,7 +43,7 @@ type ProfileRow = {
 }
 
 export async function getTeamMembers(): Promise<TeamMember[]> {
-  await requireRole(['admin', 'manager'])
+  await requireRole(['admin'])
   const service = createServiceClient()
 
   const { data: authData } = await service.auth.admin.listUsers()
@@ -53,25 +56,63 @@ export async function getTeamMembers(): Promise<TeamMember[]> {
 
   if (error) throw new SupabaseError(error.message)
 
-  return ((data ?? []) as ProfileRow[])
-    .filter((p) => {
-      // Never show client role in team management
-      if (p.role === 'client') return false
-      const authUser = authMap.get(p.id)
-      if (!authUser) return true
-      return Boolean(authUser.confirmed_at) || !authUser.invited_at
-    })
-    .map((p) => ({
-      id: p.id,
-      email: p.email,
-      full_name: p.full_name,
-      avatar_url: p.avatar_url,
-      role: p.role as TeamRole,
-      is_active: p.is_active,
-      created_at: p.created_at,
-      updated_at: p.updated_at,
-      status: p.is_active ? 'active' : 'inactive',
-    }))
+  const members = ((data ?? []) as ProfileRow[]).filter((p) => {
+    if (p.role === 'client') return false
+    const authUser = authMap.get(p.id)
+    if (!authUser) return true
+    return Boolean(authUser.confirmed_at) || !authUser.invited_at
+  })
+
+  const ids = members.map((m) => m.id)
+  const leadCounts = new Map<string, number>()
+  const taskCounts = new Map<string, number>()
+
+  if (ids.length > 0) {
+    const { data: leads } = await service
+      .from('leads')
+      .select('assigned_to, status')
+      .in('assigned_to', ids)
+      .eq('status', 'active')
+    for (const lead of leads ?? []) {
+      if (!lead.assigned_to) continue
+      leadCounts.set(lead.assigned_to, (leadCounts.get(lead.assigned_to) ?? 0) + 1)
+    }
+
+    const { data: tasks } = await service
+      .from('tasks')
+      .select('assigned_to, status')
+      .in('assigned_to', ids)
+      .neq('status', 'done')
+    for (const task of tasks ?? []) {
+      if (!task.assigned_to) continue
+      taskCounts.set(task.assigned_to, (taskCounts.get(task.assigned_to) ?? 0) + 1)
+    }
+  }
+
+  return members.map((p) => ({
+    id: p.id,
+    email: p.email,
+    full_name: p.full_name,
+    avatar_url: p.avatar_url,
+    role: p.role as TeamRole,
+    is_active: p.is_active,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+    status: p.is_active ? 'active' : 'inactive',
+    open_leads: leadCounts.get(p.id) ?? 0,
+    open_tasks: taskCounts.get(p.id) ?? 0,
+    last_sign_in_at: authMap.get(p.id)?.last_sign_in_at ?? null,
+  }))
+}
+
+async function countActiveAdmins(): Promise<number> {
+  const service = createServiceClient()
+  const { count } = await service
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('role', 'admin')
+    .eq('is_active', true)
+  return count ?? 0
 }
 
 export async function getPendingInvites(): Promise<PendingInvite[]> {
@@ -106,7 +147,7 @@ export async function getPendingInvites(): Promise<PendingInvite[]> {
 
 export async function updateMemberRole(
   memberId: string,
-  newRole: Exclude<TeamRole, 'admin'>,
+  newRole: TeamRole,
 ): Promise<void> {
   await requireRole(['admin'])
 
@@ -114,17 +155,23 @@ export async function updateMemberRole(
   if (user.id === memberId) {
     throw new ForbiddenError('You cannot change your own role')
   }
+  if (newRole === 'client') {
+    throw new ForbiddenError('Cannot assign the client role here')
+  }
 
   const service = createServiceClient()
 
   const { data: target } = await service
     .from('profiles')
-    .select('role')
+    .select('role, is_active')
     .eq('id', memberId)
     .single()
 
-  if (target?.role === 'admin') {
-    throw new ForbiddenError('Cannot change role of another admin')
+  if (target?.role === 'admin' && newRole !== 'admin') {
+    const admins = await countActiveAdmins()
+    if (admins <= 1) {
+      throw new ForbiddenError('There must always be at least one active admin')
+    }
   }
 
   const { error } = await service
@@ -135,29 +182,63 @@ export async function updateMemberRole(
   if (error) throw new SupabaseError(error.message)
 }
 
-export async function deactivateMember(memberId: string): Promise<void> {
+export async function deactivateMember(
+  memberId: string,
+  reassignTo: string,
+): Promise<void> {
   await requireRole(['admin'])
 
   const { user } = await requireSession()
   if (user.id === memberId) {
     throw new ForbiddenError('You cannot deactivate yourself')
   }
+  if (!reassignTo || reassignTo === memberId) {
+    throw new ForbiddenError('Choose someone to receive their open leads and tasks')
+  }
 
   const service = createServiceClient()
 
   const { data: target } = await service
     .from('profiles')
-    .select('role')
+    .select('role, is_active')
     .eq('id', memberId)
     .single()
 
   if (target?.role === 'admin') {
-    throw new ForbiddenError('Cannot deactivate another admin')
+    const admins = await countActiveAdmins()
+    if (admins <= 1) {
+      throw new ForbiddenError('There must always be at least one active admin')
+    }
   }
+
+  const { data: recipient } = await service
+    .from('profiles')
+    .select('id, is_active, role')
+    .eq('id', reassignTo)
+    .maybeSingle()
+  if (!recipient || !recipient.is_active || recipient.role === 'client') {
+    throw new ForbiddenError('Reassignment target must be an active team member')
+  }
+
+  await service
+    .from('leads')
+    .update({ assigned_to: reassignTo })
+    .eq('assigned_to', memberId)
+    .eq('status', 'active')
+
+  await service
+    .from('tasks')
+    .update({ assigned_to: reassignTo })
+    .eq('assigned_to', memberId)
+    .neq('status', 'done')
 
   const { error } = await service
     .from('profiles')
-    .update({ is_active: false, updated_at: new Date().toISOString() })
+    .update({
+      is_active: false,
+      deactivated_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', memberId)
 
   if (error) throw new SupabaseError(error.message)
@@ -172,7 +253,11 @@ export async function reactivateMember(memberId: string): Promise<void> {
 
   const { error } = await service
     .from('profiles')
-    .update({ is_active: true, updated_at: new Date().toISOString() })
+    .update({
+      is_active: true,
+      deactivated_at: null,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', memberId)
 
   if (error) throw new SupabaseError(error.message)
