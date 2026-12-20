@@ -21,6 +21,19 @@ export type Lead = Database['public']['Tables']['leads']['Row'] & {
   consent_marketing?: boolean | null
   score_breakdown?: { rule: string; points: number }[] | null
   import_batch_id?: string | null
+  segment?: string | null
+  sub_niche?: string | null
+  source_signal?: string | null
+  email_status?: string | null
+  landing_page_type?: string | null
+  landing_page_url?: string | null
+  meta_ads_count?: number | null
+  google_rating?: number | null
+  google_reviews_count?: number | null
+  city?: string | null
+  funding_stage?: string | null
+  custom_line?: string | null
+  custom_line_status?: string | null
 }
 
 export type LeadInsert = Database['public']['Tables']['leads']['Insert']

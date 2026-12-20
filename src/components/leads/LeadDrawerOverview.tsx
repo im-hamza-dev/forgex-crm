@@ -688,6 +688,7 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
 
       <div className="h-px bg-[var(--color-border)]" />
       <LeadOutreachSection lead={lead} canEdit={canEdit} />
+      <LeadSignalsSection lead={lead} />
       <LeadBookingsSection leadId={lead.id} />
 
       {/* ACTIVITY */}
@@ -744,6 +745,30 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
           ))}
         </ul>
       </div>
+    </div>
+  )
+}
+
+function LeadSignalsSection({ lead }: { lead: Lead }) {
+  return (
+    <div className="px-5 py-4 flex flex-col gap-2">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--color-text-muted)]">
+        Signals
+      </p>
+      <p className="text-[13px] text-[var(--color-text-body)]">
+        Segment: {lead.segment ?? 'other'}
+        {lead.sub_niche ? ` · ${lead.sub_niche}` : ''}
+      </p>
+      {lead.source_signal && (
+        <p className="text-[13px] text-[var(--color-text-body)]">{lead.source_signal}</p>
+      )}
+      <p className="text-[12px] text-[var(--color-text-muted)]">
+        Email: {lead.email_status ?? 'unverified'}
+        {lead.landing_page_type ? ` · Landing: ${lead.landing_page_type}` : ''}
+        {lead.meta_ads_count != null ? ` · Ads: ${lead.meta_ads_count}` : ''}
+        {lead.google_rating != null ? ` · Maps: ${lead.google_rating}` : ''}
+        {lead.funding_stage ? ` · Funding: ${lead.funding_stage}` : ''}
+      </p>
     </div>
   )
 }

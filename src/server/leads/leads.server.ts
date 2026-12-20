@@ -37,7 +37,9 @@ const LEAD_SELECT = `
   company_size, job_title, created_via, import_batch_id,
   utm_source, utm_medium, utm_campaign, utm_term, utm_content, referrer, landing_page,
   consent_marketing, consent_at, consent_source, do_not_contact, do_not_contact_reason,
-  last_touch_at, last_touch_channel, touch_count, channels_touched, next_touch_at, last_inbound_at
+  last_touch_at, last_touch_channel, touch_count, channels_touched, next_touch_at, last_inbound_at,
+  segment, sub_niche, source_signal, email_status, landing_page_type, landing_page_url,
+  meta_ads_count, google_rating, google_reviews_count, city, funding_stage
 `
 
 const NOTE_SELECT = `

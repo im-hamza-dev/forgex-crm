@@ -1007,6 +1007,17 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           tags: string[]
           updated_at: string
+          segment: string
+          sub_niche: string | null
+          source_signal: string | null
+          email_status: string
+          landing_page_type: string | null
+          landing_page_url: string | null
+          meta_ads_count: number | null
+          google_rating: number | null
+          google_reviews_count: number | null
+          city: string | null
+          funding_stage: string | null
         }
         Insert: {
           assigned_to?: string | null
@@ -1822,6 +1833,15 @@ export type Database = {
         | "cal_booking"
         | "csv_import"
         | "cold_email"
+        | "google_maps"
+        | "meta_ad_library"
+        | "apollo"
+        | "accelerator"
+        | "funding_news"
+        | "product_hunt"
+        | "wellfound"
+        | "offer_doc"
+        | "blog_subscribe"
       lead_stage:
         | "new_lead"
         | "contacted"
@@ -2054,6 +2074,15 @@ export const Constants = {
         "cal_booking",
         "csv_import",
         "cold_email",
+        "google_maps",
+        "meta_ad_library",
+        "apollo",
+        "accelerator",
+        "funding_news",
+        "product_hunt",
+        "wellfound",
+        "offer_doc",
+        "blog_subscribe",
       ],
       lead_stage: [
         "new_lead",
