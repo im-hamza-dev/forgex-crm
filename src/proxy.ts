@@ -21,6 +21,8 @@ const PUBLIC_PATHS = [
   '/sw.js',
   '/google74af155327ae2e69.html',
   '/api/auth',
+  '/api/public',
+  '/api/webhooks',
 ]
 
 const ROLE_MAP: Record<string, Record<string, boolean>> = {

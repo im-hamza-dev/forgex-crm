@@ -688,6 +688,7 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
 
       <div className="h-px bg-[var(--color-border)]" />
       <LeadOutreachSection lead={lead} canEdit={canEdit} />
+      <LeadBookingsSection leadId={lead.id} />
 
       {/* ACTIVITY */}
       <div className="h-px bg-[var(--color-border)]" />
@@ -743,6 +744,51 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
           ))}
         </ul>
       </div>
+    </div>
+  )
+}
+
+function LeadBookingsSection({ leadId }: { leadId: string }) {
+  const bookingsQuery = useQuery({
+    queryKey: ['leads', leadId, 'bookings'],
+    queryFn: async () => {
+      const res = await fetchClient<{
+        data: {
+          id: string
+          title: string | null
+          start_at: string
+          status: string
+          meeting_url: string | null
+        }[]
+      }>(`/api/leads/${leadId}/bookings`)
+      return res.data
+    },
+  })
+
+  return (
+    <div className="px-5 py-4 flex flex-col gap-2">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--color-text-muted)]">
+        Bookings
+      </p>
+      {(bookingsQuery.data ?? []).length === 0 && (
+        <p className="text-[12px] text-[var(--color-text-muted)]">No bookings yet</p>
+      )}
+      {(bookingsQuery.data ?? []).map((booking) => (
+        <div key={booking.id} className="text-[13px] text-[var(--color-text-body)]">
+          {new Date(booking.start_at).toLocaleString()} · {booking.status}
+          {booking.meeting_url && (
+            <a
+              href={booking.meeting_url}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2"
+              style={{ color: 'var(--color-accent)' }}
+            >
+              Join
+            </a>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

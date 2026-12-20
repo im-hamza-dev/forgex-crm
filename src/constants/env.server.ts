@@ -9,4 +9,10 @@ export const ENV_SERVER = {
   BREVO_SMTP_PORT: process.env.BREVO_SMTP_PORT,
   BREVO_SMTP_USER: process.env.BREVO_SMTP_USER,
   BREVO_SMTP_PASS: process.env.BREVO_SMTP_PASS,
+  INTAKE_ALLOWED_ORIGINS: process.env.INTAKE_ALLOWED_ORIGINS ?? '',
+  RATE_LIMIT_SALT: process.env.RATE_LIMIT_SALT ?? 'forgex-intake',
+  CALCOM_WEBHOOK_SECRET: process.env.CALCOM_WEBHOOK_SECRET ?? '',
+  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY ?? '',
+  DEFAULT_PHONE_COUNTRY: process.env.DEFAULT_PHONE_COUNTRY ?? 'US',
+  APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? '',
 } as const

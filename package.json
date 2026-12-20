@@ -1,7 +1,7 @@
 {
   "name": "forgex-crm",
   "version": "1.0.0",
-  "description": "Forgex Systems CRM \u2014 client relationship management platform",
+  "description": "Forgex Systems CRM — client relationship management platform",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -41,6 +41,7 @@
     "date-fns": "^4.4.0",
     "framer-motion": "^13.1.0",
     "html2pdf.js": "^0.14.0",
+    "libphonenumber-js": "^1.13.19",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.31.0",
     "next": "16.3.0",
