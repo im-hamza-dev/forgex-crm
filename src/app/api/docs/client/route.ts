@@ -20,6 +20,7 @@ const createSchema = z.object({
   content_type: z.enum(['editor', 'pdf']),
   body: z.record(z.unknown()).nullable().optional(),
   file_url: z.string().nullable().optional(),
+  storage_path: z.string().nullable().optional(),
   file_name: z.string().nullable().optional(),
   file_size: z.number().nullable().optional(),
   mime_type: z.string().nullable().optional(),

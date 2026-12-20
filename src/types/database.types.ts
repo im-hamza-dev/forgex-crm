@@ -360,6 +360,8 @@ export type Database = {
           snapshot_content_type: string | null
           snapshot_file_url: string | null
           snapshot_source_file_url: string | null
+          snapshot_storage_path: string | null
+          snapshot_source_storage_path: string | null
           snapshot_title: string | null
           viewed_at: string | null
         }
@@ -373,6 +375,8 @@ export type Database = {
           snapshot_content_type?: string | null
           snapshot_file_url?: string | null
           snapshot_source_file_url?: string | null
+          snapshot_storage_path?: string | null
+          snapshot_source_storage_path?: string | null
           snapshot_title?: string | null
           viewed_at?: string | null
         }
@@ -386,6 +390,8 @@ export type Database = {
           snapshot_content_type?: string | null
           snapshot_file_url?: string | null
           snapshot_source_file_url?: string | null
+          snapshot_storage_path?: string | null
+          snapshot_source_storage_path?: string | null
           snapshot_title?: string | null
           viewed_at?: string | null
         }
@@ -424,6 +430,7 @@ export type Database = {
           file_name: string | null
           file_size: number | null
           file_url: string | null
+          storage_path: string | null
           id: string
           mime_type: string | null
           tags: string[] | null
@@ -440,6 +447,7 @@ export type Database = {
           file_name?: string | null
           file_size?: number | null
           file_url?: string | null
+          storage_path?: string | null
           id?: string
           mime_type?: string | null
           tags?: string[] | null
@@ -456,6 +464,7 @@ export type Database = {
           file_name?: string | null
           file_size?: number | null
           file_url?: string | null
+          storage_path?: string | null
           id?: string
           mime_type?: string | null
           tags?: string[] | null
@@ -841,6 +850,7 @@ export type Database = {
           file_name: string
           file_size: number | null
           file_url: string
+          storage_path: string | null
           id: string
           lead_id: string
           mime_type: string | null
@@ -852,6 +862,7 @@ export type Database = {
           file_name: string
           file_size?: number | null
           file_url: string
+          storage_path?: string | null
           id?: string
           lead_id: string
           mime_type?: string | null
@@ -863,6 +874,7 @@ export type Database = {
           file_name?: string
           file_size?: number | null
           file_url?: string
+          storage_path?: string | null
           id?: string
           lead_id?: string
           mime_type?: string | null
@@ -1152,6 +1164,7 @@ export type Database = {
           file_name: string
           file_size: number | null
           file_url: string
+          storage_path: string | null
           id: string
           is_client_visible: boolean
           mime_type: string | null
@@ -1163,6 +1176,7 @@ export type Database = {
           file_name: string
           file_size?: number | null
           file_url: string
+          storage_path?: string | null
           id?: string
           is_client_visible?: boolean
           mime_type?: string | null
@@ -1174,6 +1188,7 @@ export type Database = {
           file_name?: string
           file_size?: number | null
           file_url?: string
+          storage_path?: string | null
           id?: string
           is_client_visible?: boolean
           mime_type?: string | null

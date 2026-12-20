@@ -29,6 +29,7 @@ const updateSchema = z
       .optional(),
     body: z.record(z.unknown()).nullable().optional(),
     file_url: z.string().nullable().optional(),
+    storage_path: z.string().nullable().optional(),
     file_name: z.string().nullable().optional(),
     excerpt: z.string().optional(),
     tags: z.array(z.string()).optional(),

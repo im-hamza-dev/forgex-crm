@@ -352,13 +352,13 @@ export function useCreateLeadAttachment() {
     mutationFn: async ({
       leadId,
       file_name,
-      file_url,
+      storage_path,
       file_size,
       mime_type,
     }: {
       leadId: string
       file_name: string
-      file_url: string
+      storage_path: string
       file_size: number
       mime_type?: string | null
     }) => {
@@ -366,7 +366,13 @@ export function useCreateLeadAttachment() {
         `${ROUTES.API.LEAD(leadId)}/attachments`,
         {
           method: 'POST',
-          body: JSON.stringify({ file_name, file_url, file_size, mime_type }),
+          body: JSON.stringify({
+            file_name,
+            storage_path,
+            file_url: storage_path,
+            file_size,
+            mime_type,
+          }),
         },
       )
       return res.data

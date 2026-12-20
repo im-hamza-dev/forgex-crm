@@ -10,6 +10,7 @@ import {
 } from '@/server/shared/errors'
 import { createNotification } from '@/server/notifications/notifications.server'
 import { sendNotificationEmail } from '@/lib/notifications/email'
+import { parsePublicStoragePath } from '@/lib/storage/paths'
 import type { Json } from '@/types/database.types'
 import type {
   ClientDocument,
@@ -255,6 +256,7 @@ type ClientDocRow = {
   content_type: string
   body: Json | null
   file_url: string | null
+  storage_path?: string | null
   file_name: string | null
   file_size: number | null
   mime_type: string | null
@@ -277,6 +279,7 @@ function mapClientDoc(
     content_type: (row.content_type === 'pdf' ? 'pdf' : 'editor') as ContentType,
     body: asRecord(row.body),
     file_url: row.file_url,
+    storage_path: row.storage_path ?? null,
     file_name: row.file_name,
     file_size: row.file_size,
     mime_type: row.mime_type,
@@ -357,6 +360,7 @@ export async function createClientDocument(input: {
   content_type: ContentType
   body?: Record<string, unknown> | null
   file_url?: string | null
+  storage_path?: string | null
   file_name?: string | null
   file_size?: number | null
   mime_type?: string | null
@@ -371,7 +375,8 @@ export async function createClientDocument(input: {
     document_type: input.document_type,
     content_type: input.content_type,
     body: asJson(input.body ?? null),
-    file_url: input.file_url ?? null,
+    file_url: input.storage_path ?? input.file_url ?? null,
+    storage_path: input.storage_path ?? input.file_url ?? null,
     file_name: input.file_name ?? null,
     file_size: input.file_size ?? null,
     mime_type: input.mime_type ?? null,
@@ -397,6 +402,7 @@ export async function updateClientDocument(
     document_type: DocumentType
     body: Record<string, unknown> | null
     file_url: string | null
+    storage_path: string | null
     file_name: string | null
     excerpt: string
     tags: string[]
@@ -414,6 +420,12 @@ export async function updateClientDocument(
   }
   if (input.body !== undefined) updatePayload.body = asJson(input.body)
   if (input.file_url !== undefined) updatePayload.file_url = input.file_url
+  if (input.storage_path !== undefined) {
+    updatePayload.storage_path = input.storage_path
+    updatePayload.file_url = input.storage_path
+  } else if (input.file_url !== undefined) {
+    updatePayload.storage_path = input.file_url
+  }
   if (input.file_name !== undefined) updatePayload.file_name = input.file_name
   if (input.excerpt !== undefined) updatePayload.excerpt = input.excerpt
   if (input.tags !== undefined) updatePayload.tags = input.tags
@@ -448,7 +460,7 @@ export async function sendDocumentToClient(
 
   const { data: doc, error: docError } = await service
     .from('client_documents' as never)
-    .select('id, title, body, file_url, file_name, content_type')
+    .select('id, title, body, file_url, storage_path, file_name, content_type')
     .eq('id', documentId)
     .single()
 
@@ -459,6 +471,7 @@ export async function sendDocumentToClient(
     title: string
     body: Json | null
     file_url: string | null
+    storage_path: string | null
     file_name: string | null
     content_type: string
   }
@@ -469,11 +482,17 @@ export async function sendDocumentToClient(
     let snapshotFileUrl: string | null = null
     const sendId = crypto.randomUUID()
 
-    if (document.content_type === 'pdf' && document.file_url) {
+    const sourcePath =
+      document.storage_path ??
+      parsePublicStoragePath(document.file_url, 'client-documents') ??
+      document.file_url
+    if (document.content_type === 'pdf' && sourcePath) {
       try {
-        const fileResponse = await fetch(document.file_url)
-        if (fileResponse.ok) {
-          const fileBuffer = await fileResponse.arrayBuffer()
+        const { data: fileBlob, error: downloadError } = await service.storage
+          .from('client-documents')
+          .download(sourcePath)
+        if (!downloadError && fileBlob) {
+          const fileBuffer = await fileBlob.arrayBuffer()
           const fileName = document.file_name ?? `document-${sendId}.pdf`
           const sendPath = `${sendId}/${fileName}`
 
@@ -485,18 +504,13 @@ export async function sendDocumentToClient(
             })
 
           if (!uploadError) {
-            const {
-              data: { publicUrl },
-            } = service.storage
-              .from('client-document-sends')
-              .getPublicUrl(sendPath)
-            snapshotFileUrl = publicUrl
+            snapshotFileUrl = sendPath
           }
         }
       } catch (err) {
         console.error('[sendDocumentToClient] PDF copy failed:', err)
       }
-      if (!snapshotFileUrl) snapshotFileUrl = document.file_url
+      if (!snapshotFileUrl) snapshotFileUrl = sourcePath
     }
 
     const { data: sendData, error: sendError } = await service
@@ -512,7 +526,9 @@ export async function sendDocumentToClient(
             document.content_type === 'editor' ? document.body : null,
           snapshot_file_url:
             document.content_type === 'pdf' ? snapshotFileUrl : null,
-          snapshot_source_file_url: document.file_url,
+          snapshot_source_file_url: sourcePath,
+          snapshot_storage_path: snapshotFileUrl,
+          snapshot_source_storage_path: sourcePath,
           snapshot_content_type: document.content_type,
           snapshot_title: document.title,
         } as never,

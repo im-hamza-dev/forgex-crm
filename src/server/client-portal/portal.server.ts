@@ -77,6 +77,7 @@ export interface PortalFileData {
 
 export interface PortalDocumentData {
   id: string
+  document_id: string
   type: string
   title: string
   sent_date: string
@@ -326,24 +327,34 @@ export async function getPortalFiles(
 
   const { data, error } = await service
     .from('project_files')
-    .select('id, file_name, file_size, mime_type, file_url, created_at')
+    .select('id, file_name, file_size, mime_type, file_url, storage_path, created_at')
     .eq('project_id', projectId)
     .eq('is_client_visible', true)
     .order('created_at', { ascending: false })
 
   if (error) throw new SupabaseError(error.message)
 
-  return (data ?? []).map((f) => ({
-    id: f.id,
-    name: f.file_name,
-    size: formatFileSize(f.file_size ?? 0),
-    shared_date: new Date(f.created_at).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
+  const { parsePublicStoragePath } = await import('@/lib/storage/paths')
+  const { signStoragePath } = await import('@/server/storage/sign')
+
+  return Promise.all(
+    (data ?? []).map(async (f) => {
+      const path =
+        f.storage_path ?? parsePublicStoragePath(f.file_url, 'project-files')
+      const url = path ? await signStoragePath('project-files', path) : f.file_url
+      return {
+        id: f.id,
+        name: f.file_name,
+        size: formatFileSize(f.file_size ?? 0),
+        shared_date: new Date(f.created_at).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
+        mime_type: f.mime_type ?? 'application/octet-stream',
+        url,
+      }
     }),
-    mime_type: f.mime_type ?? 'application/octet-stream',
-    url: f.file_url,
-  }))
+  )
 }
 
 type EmbeddedDocument = {
@@ -353,6 +364,7 @@ type EmbeddedDocument = {
   content_type?: string
   body?: Record<string, unknown> | null
   file_url?: string | null
+  storage_path?: string | null
 }
 
 type DocumentSendRow = {
@@ -361,6 +373,7 @@ type DocumentSendRow = {
   viewed_at: string | null
   snapshot_body: Record<string, unknown> | null
   snapshot_file_url: string | null
+  snapshot_storage_path?: string | null
   snapshot_content_type: string | null
   snapshot_title: string | null
   document: EmbeddedDocument | EmbeddedDocument[] | null
@@ -437,10 +450,11 @@ export async function getPortalDocuments(
       viewed_at,
       snapshot_body,
       snapshot_file_url,
+      snapshot_storage_path,
       snapshot_content_type,
       snapshot_title,
       document:client_documents!client_document_sends_document_id_fkey(
-        id, title, document_type, content_type, body, file_url
+        id, title, document_type, content_type, body, file_url, storage_path
       )
     `,
     )
@@ -451,15 +465,18 @@ export async function getPortalDocuments(
 
   const seenDocIds = new Set<string>()
 
-  return ((data ?? []) as DocumentSendRow[])
-    .filter((s) => {
-      const doc = embeddedRow<EmbeddedDocument>(s.document)
-      if (!doc) return false
-      if (seenDocIds.has(doc.id)) return false
-      seenDocIds.add(doc.id)
-      return true
-    })
-    .map((s) => {
+  const { signStoredFile } = await import('@/server/storage/sign')
+
+  const rows = ((data ?? []) as DocumentSendRow[]).filter((s) => {
+    const doc = embeddedRow<EmbeddedDocument>(s.document)
+    if (!doc) return false
+    if (seenDocIds.has(doc.id)) return false
+    seenDocIds.add(doc.id)
+    return true
+  })
+
+  const mapped = await Promise.all(
+    rows.map(async (s) => {
       const doc = embeddedRow<EmbeddedDocument>(s.document)
       if (!doc) return null
 
@@ -468,7 +485,20 @@ export async function getPortalDocuments(
         doc.content_type ??
         'editor') as 'editor' | 'pdf'
       const title = s.snapshot_title ?? doc.title
-      const fileUrl = s.snapshot_file_url ?? doc.file_url ?? null
+      const rawPath =
+        s.snapshot_storage_path ??
+        s.snapshot_file_url ??
+        doc.storage_path ??
+        doc.file_url ??
+        null
+      let fileUrl = rawPath
+      if (rawPath && contentType === 'pdf') {
+        fileUrl =
+          (await signStoredFile(
+            ['client-document-sends', 'client-documents'],
+            rawPath,
+          )) ?? rawPath
+      }
 
       let markdownContent: string | null = null
       if (body && contentType === 'editor') {
@@ -481,6 +511,7 @@ export async function getPortalDocuments(
 
       return {
         id: s.id,
+        document_id: doc.id,
         type: doc.document_type,
         title,
         sent_date: formatDate(s.sent_at),
@@ -490,8 +521,10 @@ export async function getPortalDocuments(
         file_url: fileUrl,
         markdown_content: markdownContent,
       }
-    })
-    .filter((d): d is PortalDocumentData => d !== null)
+    }),
+  )
+
+  return mapped.filter((d): d is PortalDocumentData => d !== null)
 }
 
 export async function getPortalTickets(

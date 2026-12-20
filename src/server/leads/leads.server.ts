@@ -38,7 +38,7 @@ const NOTE_SELECT = `
 `
 
 const ATTACHMENT_SELECT = `
-  id, lead_id, note_id, uploaded_by, file_url, file_name,
+  id, lead_id, note_id, uploaded_by, file_url, storage_path, file_name,
   file_size, mime_type, created_at,
   uploader:profiles!lead_attachments_uploaded_by_fkey(full_name, avatar_url)
 `
@@ -499,6 +499,7 @@ export async function createLeadAttachment(
   data: {
     file_name: string
     file_url: string
+    storage_path: string
     file_size: number
     mime_type?: string | null
     note_id?: string | null
@@ -506,6 +507,12 @@ export async function createLeadAttachment(
 ): Promise<LeadAttachment> {
   const session = await requireSession()
   await getLead(leadId)
+  const { assertUploadMeta } = await import('@/lib/storage/paths')
+  try {
+    assertUploadMeta({ file_size: data.file_size, mime_type: data.mime_type })
+  } catch (err) {
+    throw new ValidationError(err instanceof Error ? err.message : 'Invalid file')
+  }
 
   const supabase = await createClient()
   const { data: row, error } = await supabase
@@ -514,7 +521,8 @@ export async function createLeadAttachment(
       lead_id: leadId,
       uploaded_by: session.user.id,
       file_name: data.file_name,
-      file_url: data.file_url,
+      file_url: data.storage_path,
+      storage_path: data.storage_path,
       file_size: data.file_size,
       mime_type: data.mime_type ?? null,
       note_id: data.note_id ?? null,

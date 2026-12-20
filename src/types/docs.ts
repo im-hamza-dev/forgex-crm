@@ -44,6 +44,7 @@ export interface ClientDocument {
   content_type: ContentType
   body: Record<string, unknown> | null
   file_url: string | null
+  storage_path?: string | null
   file_name: string | null
   file_size: number | null
   mime_type: string | null

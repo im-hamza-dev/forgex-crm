@@ -263,6 +263,7 @@ export default function PortalProjectPage({
 
   const mappedDocuments = documents.map((d) => ({
     id: d.id,
+    documentId: d.document_id,
     type: d.type as PortalDocument['type'],
     title: d.title,
     sentDate: d.sent_date,
