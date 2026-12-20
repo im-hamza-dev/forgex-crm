@@ -19,8 +19,9 @@ import { fetchClient } from '@/lib/api/fetch-client'
 import { ROLE_LABELS, type TeamRole } from '@/constants/roles'
 import { ROUTES } from '@/constants/routes'
 import { IntegrationsPanel } from '@/components/settings/IntegrationsPanel'
+import { OutreachSettingsPanel } from '@/components/settings/OutreachSettingsPanel'
 
-type SettingsSection = 'profile' | 'security' | 'workspace' | 'integrations'
+type SettingsSection = 'profile' | 'security' | 'workspace' | 'integrations' | 'outreach'
 
 const SETTINGS_NAV: {
   value: SettingsSection
@@ -31,6 +32,7 @@ const SETTINGS_NAV: {
   { value: 'security', label: 'Security' },
   { value: 'workspace', label: 'Workspace', adminOnly: true },
   { value: 'integrations', label: 'Integrations', adminOnly: true },
+  { value: 'outreach', label: 'Outreach', adminOnly: true },
 ]
 
 const ROLE_BADGE: Record<TeamRole, { bg: string; text: string }> = {
@@ -542,6 +544,7 @@ export default function SettingsPage() {
           )}
 
           {activeSection === 'integrations' && isAdmin && <IntegrationsPanel />}
+          {activeSection === 'outreach' && isAdmin && <OutreachSettingsPanel />}
         </div>
       </div>
     </DashboardShell>

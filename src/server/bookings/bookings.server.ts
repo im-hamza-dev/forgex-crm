@@ -131,6 +131,10 @@ export async function handleCalcomEvent(body: CalPayload): Promise<{
   )
 
   if (leadId) await rescoreLead(leadId)
+  if (leadId && (trigger === 'BOOKING_CREATED' || trigger === 'BOOKING_RESCHEDULED')) {
+    const { pauseEnrollmentsForLead } = await import('@/server/outreach/enroll')
+    await pauseEnrollmentsForLead(leadId, 'booked')
+  }
   if (leadId && trigger === 'BOOKING_CREATED') {
     await notifyBookingCreated(leadId, payload.title ?? email)
   }

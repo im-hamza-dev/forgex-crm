@@ -232,6 +232,8 @@ export async function processIntake(input: {
     if (formId !== 'blog_subscribe') {
       await notifyInboundLead(leadId, displayName)
     }
+    const { pauseEnrollmentsForLead } = await import('@/server/outreach/enroll')
+    await pauseEnrollmentsForLead(leadId, 'replied')
   } else if (!leadId) {
     const source =
       formId === 'offer_doc'

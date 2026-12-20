@@ -69,6 +69,7 @@ const ROLE_MAP: Record<string, Record<string, boolean>> = {
 
 const ROUTE_PERMISSION_MAP: Record<string, keyof (typeof ROLE_MAP)[string]> = {
   '/leads': 'canViewLeads',
+  '/outreach': 'canViewLeads',
   '/projects': 'canViewProjects',
   '/tasks': 'canViewTasks',
   '/blog': 'canViewBlog',
@@ -230,7 +231,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const staffOnly =
     pathname.startsWith('/leads/import') ||
     pathname.startsWith('/leads/suppression') ||
-    pathname.startsWith('/leads/verification')
+    pathname.startsWith('/leads/verification') ||
+    pathname.startsWith('/outreach/campaigns')
   if (staffOnly && role !== 'admin' && role !== 'manager') {
     url.pathname = ROUTES.LEADS
     return NextResponse.redirect(url)

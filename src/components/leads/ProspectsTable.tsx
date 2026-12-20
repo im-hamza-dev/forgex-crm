@@ -111,6 +111,27 @@ export function ProspectsTable({
           size="sm"
           variant="outline"
           onClick={() => {
+            const campaignId = prompt('Campaign id to enroll selected prospects')
+            if (!campaignId || selected.length === 0) return
+            void fetchClient('/api/outreach/enroll', {
+              method: 'POST',
+              body: JSON.stringify({ campaignId, leadIds: selected }),
+            })
+              .then(() => {
+                toast.success('Enrolled')
+                onChanged()
+              })
+              .catch((err: unknown) => {
+                toast.error(err instanceof Error ? err.message : 'Enroll failed')
+              })
+          }}
+        >
+          Add to campaign
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
             void fetch('/api/leads/verification/export')
               .then(async (res) => {
                 const blob = await res.blob()
