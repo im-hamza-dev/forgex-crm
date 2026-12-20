@@ -9,6 +9,8 @@ import {
 import {
   notifyInboundLead,
 } from '@/server/notifications/notifications.server'
+import { checkSuppression } from '@/server/suppression/check'
+import { rescoreLead } from '@/server/scoring/scoring.server'
 import type { CountryCode } from 'libphonenumber-js'
 
 export type IntakePayload = {
@@ -228,7 +230,17 @@ export async function processIntake(input: {
       .select('id')
       .single()
     leadId = created?.id ?? null
-    if (leadId) await notifyInboundLead(leadId, input.payload.name)
+    if (leadId) {
+      const suppression = await checkSuppression({ email, domain, phone })
+      if (suppression.suppressed) {
+        await service
+          .from('leads')
+          .update({ do_not_contact: true } as never)
+          .eq('id', leadId)
+      }
+      await rescoreLead(leadId)
+      await notifyInboundLead(leadId, input.payload.name)
+    }
   }
 
   if (submissionId) {

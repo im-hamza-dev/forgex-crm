@@ -200,6 +200,12 @@ export async function getLeads(
   if (filters.minScore != null) {
     query = query.gte('outreach_score', filters.minScore)
   }
+  if (filters.maxScore != null) {
+    query = query.lte('outreach_score', filters.maxScore)
+  }
+  if (filters.batch) query = query.eq('import_batch_id', filters.batch)
+  if (filters.country) query = query.eq('country', filters.country)
+  if (filters.source) query = query.eq('source', filters.source as LeadSource)
   if (filters.search) {
     const q = filters.search.trim()
     if (q) {
@@ -343,6 +349,8 @@ export async function createLead(input: {
   if (error) throw new SupabaseError(error.message)
 
   const lead = await enrichLeadWithProfiles(data as Lead)
+  const { rescoreLead } = await import('@/server/scoring/scoring.server')
+  await rescoreLead(lead.id)
   await logActivity(
     supabase,
     lead.id,
@@ -381,6 +389,11 @@ export async function updateLead(
   if (error) throw new SupabaseError(error.message)
 
   const lead = await enrichLeadWithProfiles(updated as Lead)
+  const scoreFields = ['job_title', 'industry', 'country', 'email', 'phone', 'source']
+  if (scoreFields.some((field) => field in data)) {
+    const { rescoreLead } = await import('@/server/scoring/scoring.server')
+    await rescoreLead(id)
+  }
   await logActivity(
     supabase,
     id,
@@ -839,5 +852,29 @@ export async function setLeadDnc(
     'dnc_set',
     { enabled, reason: reason ?? null },
   )
+  if (enabled) {
+    const { addSuppression } = await import('@/server/suppression/check')
+    const lead = data as Lead
+    if (lead.email) {
+      await addSuppression({
+        type: 'email',
+        value: lead.email,
+        reason: 'do_not_contact',
+        source: 'dnc',
+        leadId,
+        addedBy: session.user.id,
+      })
+    }
+    if (lead.domain) {
+      await addSuppression({
+        type: 'domain',
+        value: lead.domain,
+        reason: 'do_not_contact',
+        source: 'dnc',
+        leadId,
+        addedBy: session.user.id,
+      })
+    }
+  }
   return enrichLeadWithProfiles(data as Lead)
 }

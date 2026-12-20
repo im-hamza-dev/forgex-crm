@@ -67,6 +67,12 @@ export async function GET(request: Request) {
         ? Number(searchParams.get('minScore'))
         : undefined,
       sort: searchParams.get('sort') ?? undefined,
+      maxScore: searchParams.get('maxScore')
+        ? Number(searchParams.get('maxScore'))
+        : undefined,
+      batch: searchParams.get('batch') ?? undefined,
+      country: searchParams.get('country') ?? undefined,
+      source: searchParams.get('source') ?? undefined,
     }
     if (searchParams.get('counts') === 'stages') {
       const { getLeadStageCounts } = await import('@/server/leads/leads.server')

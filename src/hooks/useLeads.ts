@@ -36,6 +36,10 @@ function cleanParams(
   if (filters.outreachStatus) params.outreachStatus = filters.outreachStatus
   if (filters.minScore != null) params.minScore = String(filters.minScore)
   if (filters.sort) params.sort = filters.sort
+  if (filters.maxScore != null) params.maxScore = String(filters.maxScore)
+  if (filters.batch) params.batch = filters.batch
+  if (filters.country) params.country = filters.country
+  if (filters.source) params.source = filters.source
   return Object.keys(params).length ? params : undefined
 }
 

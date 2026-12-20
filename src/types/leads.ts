@@ -19,6 +19,8 @@ export type Lead = Database['public']['Tables']['leads']['Row'] & {
   utm_medium?: string | null
   utm_campaign?: string | null
   consent_marketing?: boolean | null
+  score_breakdown?: { rule: string; points: number }[] | null
+  import_batch_id?: string | null
 }
 
 export type LeadInsert = Database['public']['Tables']['leads']['Insert']
@@ -84,7 +86,11 @@ export type LeadFilters = {
   view?: 'pipeline' | 'prospects'
   outreachStatus?: string
   minScore?: number
+  maxScore?: number
   sort?: string
+  batch?: string
+  country?: string
+  source?: string
 }
 
 export type PaginatedLeads = {

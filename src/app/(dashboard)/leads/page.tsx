@@ -9,6 +9,7 @@ import {
   LeadsKanban,
   LeadsToolbar,
   LeadsTable,
+  ProspectsTable,
   LeadDrawer,
   NewLeadModal,
   type LeadsView,
@@ -18,6 +19,7 @@ import { useCreateLead, useDeleteLead, useLeads } from '@/hooks/useLeads'
 import { createClient } from '@/lib/supabase/client'
 import { canDeleteLead } from '@/lib/leads-permissions'
 import type { Lead, LeadFilters } from '@/types/leads'
+import Link from 'next/link'
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -59,7 +61,7 @@ function LeadsPageContent() {
   const searchParams = useSearchParams()
   const [view, setView] = useState<LeadsView>('kanban')
   const [pipelineView, setPipelineView] = useState<'pipeline' | 'prospects'>(
-    'pipeline',
+    searchParams.get('view') === 'prospects' ? 'prospects' : 'pipeline',
   )
   const [page, setPage] = useState(1)
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
@@ -126,6 +128,7 @@ function LeadsPageContent() {
       view: pipelineView,
       page,
       pageSize: view === 'kanban' ? 200 : 50,
+      batch: searchParams.get('batch') || undefined,
     }),
     [
       debouncedSearch,
@@ -136,6 +139,7 @@ function LeadsPageContent() {
       pipelineView,
       page,
       view,
+      searchParams,
     ],
   )
 
@@ -249,6 +253,12 @@ function LeadsPageContent() {
     <DashboardShell title="Leads" notificationCount={0}>
       {canSeeProspects && (
         <div className="flex items-center gap-2 mb-3">
+          <Link href="/leads/import" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Import
+          </Link>
+          <Link href="/leads/suppression" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Suppression
+          </Link>
           <button
             type="button"
             onClick={() => {
@@ -352,11 +362,11 @@ function LeadsPageContent() {
       )}
 
       {!isLoading && !isError && pipelineView === 'prospects' && leads.length > 0 && (
-        <LeadsTable
+        <ProspectsTable
           leads={leads}
           onLeadClick={handleLeadClick}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          onChanged={() => void refetch()}
+          isAdmin={profile?.role === 'admin'}
         />
       )}
 

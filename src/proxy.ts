@@ -227,6 +227,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  const staffOnly =
+    pathname.startsWith('/leads/import') ||
+    pathname.startsWith('/leads/suppression') ||
+    pathname.startsWith('/leads/verification')
+  if (staffOnly && role !== 'admin' && role !== 'manager') {
+    url.pathname = ROUTES.LEADS
+    return NextResponse.redirect(url)
+  }
+
   return response
 }
 

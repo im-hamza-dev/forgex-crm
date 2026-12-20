@@ -9,6 +9,7 @@ import {
 import { requireSession } from '@/server/shared/require-session'
 import { getLead } from '@/server/leads/leads.server'
 import { createClient } from '@/lib/supabase/server'
+import { rescoreLead } from '@/server/scoring/scoring.server'
 
 export function verifyCalcomSignature(rawBody: string, header: string | null) {
   const secret = ENV_SERVER.CALCOM_WEBHOOK_SECRET
@@ -122,6 +123,7 @@ export async function handleCalcomEvent(body: CalPayload) {
     { onConflict: 'calcom_uid' },
   )
 
+  if (leadId) await rescoreLead(leadId)
   if (leadId && trigger === 'BOOKING_CREATED') {
     await notifyBookingCreated(leadId, payload.title ?? email)
   }
