@@ -59,18 +59,44 @@ export function ProspectsTable({
         <Button size="sm" variant="outline" onClick={() => void run('rescore')}>
           Re-score
         </Button>
-        <a
-          href={`/api/leads/export?view=prospects&ids=${selected.join(',')}`}
-          className="h-[32px] px-3 inline-flex items-center rounded-lg text-[13px] border border-[var(--color-border)]"
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            void fetch(`/api/leads/export?view=prospects&ids=${selected.join(',')}`)
+              .then(async (res) => {
+                const blob = await res.blob()
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'prospects.csv'
+                link.click()
+                URL.revokeObjectURL(url)
+              })
+              .catch(() => toast.error('Export failed'))
+          }}
         >
           Export CSV
-        </a>
-        <a
-          href="/api/leads/verification/export"
-          className="h-[32px] px-3 inline-flex items-center rounded-lg text-[13px] border border-[var(--color-border)]"
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            void fetch('/api/leads/verification/export')
+              .then(async (res) => {
+                const blob = await res.blob()
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'emails-for-verification.csv'
+                link.click()
+                URL.revokeObjectURL(url)
+              })
+              .catch(() => toast.error('Export failed'))
+          }}
         >
           Export for verification
-        </a>
+        </Button>
         {isAdmin && (
           <Button size="sm" variant="danger" onClick={() => void run('delete')}>
             Delete

@@ -11,10 +11,11 @@ import {
 } from '@/server/notifications/notifications.server'
 import { checkSuppression } from '@/server/suppression/check'
 import { rescoreLead } from '@/server/scoring/scoring.server'
+import { OFFER_SEGMENT, SERVICE_INTEREST_SEGMENT } from '@/constants/intake'
 import type { CountryCode } from 'libphonenumber-js'
 
 export type IntakePayload = {
-  name: string
+  name?: string
   email: string
   company?: string
   phone?: string
@@ -33,6 +34,10 @@ export type IntakePayload = {
   landing_page?: string
   website_url_hp?: string
   turnstile_token?: string
+  offer?: string
+  meta_event_id?: string
+  fbp?: string
+  fbc?: string
 }
 
 function hashIp(ip: string): string {
@@ -96,6 +101,15 @@ export async function processIntake(input: {
   const email = normalizeEmail(input.payload.email)
   if (!email) return { status: 400 }
 
+  const formId = input.payload.form_id ?? 'contact_page'
+  if (formId === 'contact_page') {
+    if (!input.payload.name?.trim() || !input.payload.message?.trim()) {
+      return { status: 200 }
+    }
+  }
+
+  await scrubStaleIntakeIps()
+
   if (await hitRateLimit(`email:${email}`, 24 * 60 * 60 * 1000, 3)) {
     return { status: 429, retryAfter: 3600 }
   }
@@ -108,7 +122,7 @@ export async function processIntake(input: {
     .from('intake_submissions' as never)
     .insert({
       form_id: input.payload.form_id ?? 'contact_page',
-      payload: input.payload,
+      payload: { ...input.payload, client_ip: input.ip },
       ip_hash: ipHash,
       user_agent: input.userAgent,
       status: 'received',
@@ -163,6 +177,7 @@ export async function processIntake(input: {
     }
   }
 
+  const displayName = input.payload.name?.trim() || email
   if (leadId && existing) {
     let authorId = existing.assigned_to
     if (!authorId) {
@@ -175,48 +190,77 @@ export async function processIntake(input: {
         .maybeSingle()
       authorId = admin?.id ?? null
     }
-    if (authorId) {
+    if (authorId && formId !== 'blog_subscribe') {
+      const note =
+        formId === 'offer_doc'
+          ? `Requested the ${input.payload.offer ?? 'offer'} offer doc`
+          : `Submitted website form: ${input.payload.message ?? ''}`
       await service.from('lead_notes').insert({
         lead_id: leadId,
         author_id: authorId,
-        content: `Submitted website form: ${input.payload.message ?? ''}`,
+        content: note,
         note_type: 'note',
       })
     }
-    const nextStatus =
-      existing.do_not_contact || existing.outreach_status === 'booked'
-        ? existing.outreach_status
-        : 'replied'
-    await service
-      .from('leads')
-      .update({
-        last_inbound_at: new Date().toISOString(),
-        outreach_status: nextStatus,
-      } as never)
-      .eq('id', leadId)
-    await notifyInboundLead(leadId, input.payload.name)
+    if (formId === 'contact_page') {
+      const nextStatus =
+        existing.do_not_contact || existing.outreach_status === 'booked'
+          ? existing.outreach_status
+          : 'replied'
+      await service
+        .from('leads')
+        .update({
+          last_inbound_at: new Date().toISOString(),
+          outreach_status: nextStatus,
+        } as never)
+        .eq('id', leadId)
+    } else if (
+      formId === 'offer_doc' &&
+      (existing.outreach_status === 'raw' || existing.outreach_status === 'enriched')
+    ) {
+      await service
+        .from('leads')
+        .update({ outreach_status: 'qualified' } as never)
+        .eq('id', leadId)
+    }
+    if (formId !== 'blog_subscribe') {
+      await notifyInboundLead(leadId, displayName)
+    }
   } else if (!leadId) {
+    const source =
+      formId === 'offer_doc'
+        ? 'offer_doc'
+        : formId === 'blog_subscribe'
+          ? 'blog_subscribe'
+          : 'website'
+    const outreachStatus = formId === 'blog_subscribe' ? 'nurture' : 'qualified'
+    const segment =
+      formId === 'offer_doc'
+        ? (OFFER_SEGMENT[input.payload.offer ?? ''] ?? 'other')
+        : formId === 'contact_page'
+          ? (SERVICE_INTEREST_SEGMENT[input.payload.service_interest ?? ''] ?? 'other')
+          : 'other'
     const { data: created } = await service
       .from('leads')
       .insert({
-        contact_name: input.payload.name,
+        contact_name: displayName,
         company: input.payload.company ?? null,
         email,
         email_normalized: email,
         phone: input.payload.phone ?? null,
         phone_e164: phone,
         domain,
-        source: 'website',
+        source,
         stage: 'new_lead',
         status: 'active',
         created_via: 'intake_form',
-        outreach_status: 'qualified',
+        outreach_status: outreachStatus,
         outreach_score: 60,
         created_by: null,
         assigned_to: null,
         consent_marketing: input.payload.consent ?? null,
         consent_at: input.payload.consent ? new Date().toISOString() : null,
-        consent_source: input.payload.form_id ?? 'contact_page',
+        consent_source: formId,
         utm_source: input.payload.utm_source ?? null,
         utm_medium: input.payload.utm_medium ?? null,
         utm_campaign: input.payload.utm_campaign ?? null,
@@ -226,6 +270,7 @@ export async function processIntake(input: {
         landing_page: input.payload.landing_page ?? null,
         description: input.payload.message ?? null,
         service_interest: null,
+        segment,
       } as never)
       .select('id')
       .single()
@@ -239,7 +284,9 @@ export async function processIntake(input: {
           .eq('id', leadId)
       }
       await rescoreLead(leadId)
-      await notifyInboundLead(leadId, input.payload.name)
+      if (formId !== 'blog_subscribe') {
+        await notifyInboundLead(leadId, displayName)
+      }
     }
   }
 
@@ -256,7 +303,31 @@ export async function processIntake(input: {
   return { status: 200 }
 }
 
+export async function scrubStaleIntakeIps() {
+  const service = createServiceClient()
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  const { data } = await service
+    .from('intake_submissions' as never)
+    .select('id, payload, ip_hash')
+    .lt('created_at', cutoff)
+    .limit(100)
+  for (const row of (data ?? []) as {
+    id: string
+    payload: Record<string, unknown>
+    ip_hash: string | null
+  }[]) {
+    if (!row.payload?.client_ip) continue
+    const next = { ...row.payload }
+    delete next.client_ip
+    await service
+      .from('intake_submissions' as never)
+      .update({ payload: next } as never)
+      .eq('id', row.id)
+  }
+}
+
 export async function listRecentIntake() {
+  await scrubStaleIntakeIps()
   const service = createServiceClient()
   const { data } = await service
     .from('intake_submissions' as never)

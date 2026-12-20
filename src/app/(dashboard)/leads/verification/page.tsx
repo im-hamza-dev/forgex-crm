@@ -17,12 +17,25 @@ export default function VerificationPage() {
   return (
     <DashboardShell title="Email verification">
       <h2 className="text-[20px] font-bold mb-4">Email verification</h2>
-      <a
-        href="/api/leads/verification/export"
-        className="inline-flex mb-4 text-[13px] text-[var(--color-accent)]"
+      <Button
+        variant="outline"
+        className="mb-4"
+        onClick={() => {
+          void fetch('/api/leads/verification/export')
+            .then(async (res) => {
+              const blob = await res.blob()
+              const url = URL.createObjectURL(blob)
+              const link = document.createElement('a')
+              link.href = url
+              link.download = 'emails-for-verification.csv'
+              link.click()
+              URL.revokeObjectURL(url)
+            })
+            .catch(() => toast.error('Export failed'))
+        }}
       >
         Export unverified emails
-      </a>
+      </Button>
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 flex flex-col gap-3">
         <input
           type="file"

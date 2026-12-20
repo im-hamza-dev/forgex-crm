@@ -3,7 +3,7 @@ import { ENV_SERVER } from '@/constants/env.server'
 import { processIntake } from '@/server/intake/intake.server'
 
 const schema = z.object({
-  name: z.string().trim().min(1).max(200),
+  name: z.string().trim().max(200).optional(),
   email: z.string().trim().email().max(320),
   company: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(50).optional(),
@@ -12,7 +12,11 @@ const schema = z.object({
   budget_range: z.string().trim().max(100).optional(),
   timeline: z.string().trim().max(100).optional(),
   consent: z.boolean().optional(),
-  form_id: z.string().trim().max(50).optional(),
+  form_id: z.enum(['contact_page', 'offer_doc', 'blog_subscribe']).optional(),
+  offer: z.enum(['saas_sprint', 'growth_system']).optional(),
+  meta_event_id: z.string().uuid().optional(),
+  fbp: z.string().trim().max(200).optional(),
+  fbc: z.string().trim().max(200).optional(),
   utm_source: z.string().trim().max(200).optional(),
   utm_medium: z.string().trim().max(200).optional(),
   utm_campaign: z.string().trim().max(200).optional(),
