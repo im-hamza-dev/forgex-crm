@@ -24,12 +24,21 @@ export const LEAD_SOURCES: { value: LeadSourceValue; label: string }[] = [
   { value: 'twitter', label: 'Twitter' },
 ]
 
+export const LEAD_SOURCE_ENGINE_LABELS: Record<string, string> = {
+  cal_booking: 'Cal booking',
+  csv_import: 'CSV import',
+  cold_email: 'Cold email',
+}
+
 const LEGACY_SOURCE_VALUES = [
   'website_form',
   'referral',
   'cold_outreach',
   'social',
   'other',
+  'cal_booking',
+  'csv_import',
+  'cold_email',
 ] as const
 
 const LEGACY_SOURCE_LABELS: Record<string, string> = {
@@ -50,6 +59,7 @@ export const LEAD_SOURCE_SCHEMA = z.union([
 export function getSourceLabel(source: string): string {
   return (
     LEAD_SOURCES.find((s) => s.value === source)?.label ??
+    LEAD_SOURCE_ENGINE_LABELS[source] ??
     LEGACY_SOURCE_LABELS[source] ??
     source
   )

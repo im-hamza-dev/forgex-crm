@@ -7,6 +7,11 @@ import { cn } from '@/lib/utils'
 import { Avatar, Button, toast } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useLeadActivity, useUpdateLead } from '@/hooks/useLeads'
+import { fetchClient } from '@/lib/api/fetch-client'
+import { outreachTier } from '@/constants/scoring'
+import { OUTREACH_STATUS_LABELS, type OutreachStatus } from '@/constants/outreach'
+import type { LeadContact } from '@/types/leads'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { canEditLead } from '@/lib/leads-permissions'
 import { getStage, LEAD_STAGES } from '@/constants/lead-stages'
 import {
@@ -143,7 +148,7 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
   const [editing, setEditing] = useState(false)
   const localScore = lead.lead_score ?? null
   const [draft, setDraft] = useState({
-    contact_name: lead.contact_name,
+    contact_name: lead.contact_name ?? '',
     company: lead.company ?? '',
     email: lead.email ?? '',
     phone: lead.phone ?? '',
@@ -161,11 +166,11 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
   const [tagInput, setTagInput] = useState('')
 
   const assigneeName =
-    (lead as any).assignee_name ??
+    lead.assignee_name ??
     lead.assigned_profile?.full_name ??
     null
   const assigneeAvatar =
-    (lead as any).assignee_avatar ??
+    lead.assignee_avatar ??
     lead.assigned_profile?.avatar_url ??
     null
   const statusStyle =
@@ -247,7 +252,7 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
             size="sm"
             onClick={() => {
               setDraft({
-                contact_name: lead.contact_name,
+                contact_name: lead.contact_name ?? '',
                 company: lead.company ?? '',
                 email: lead.email ?? '',
                 phone: lead.phone ?? '',
@@ -681,6 +686,9 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
         </div>
       )}
 
+      <div className="h-px bg-[var(--color-border)]" />
+      <LeadOutreachSection lead={lead} canEdit={canEdit} />
+
       {/* ACTIVITY */}
       <div className="h-px bg-[var(--color-border)]" />
       <div className="px-5 py-4 flex flex-col gap-3">
@@ -735,6 +743,139 @@ export function LeadDrawerOverview({ lead }: LeadDrawerOverviewProps) {
           ))}
         </ul>
       </div>
+    </div>
+  )
+}
+
+function LeadOutreachSection({
+  lead,
+  canEdit,
+}: {
+  lead: Lead
+  canEdit: boolean
+}) {
+  const { profile } = useAuth()
+  const queryClient = useQueryClient()
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager'
+  const contactsQuery = useQuery({
+    queryKey: ['leads', lead.id, 'contacts'],
+    queryFn: async () => {
+      const res = await fetchClient<{ data: LeadContact[] }>(
+        `/api/leads/${lead.id}/contacts`,
+      )
+      return res.data
+    },
+  })
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const status = (lead.outreach_status ?? 'qualified') as OutreachStatus
+  const score = lead.outreach_score ?? 0
+
+  return (
+    <div className="px-5 py-4 flex flex-col gap-3">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--color-text-muted)]">
+        Source & Outreach
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <span className="px-2 py-1 rounded-full text-[11px] font-semibold bg-[var(--color-surface-hover)]">
+          {OUTREACH_STATUS_LABELS[status] ?? status}
+        </span>
+        <span className="px-2 py-1 rounded-full text-[11px] font-semibold bg-[var(--color-surface-hover)]">
+          Score {score} · {outreachTier(score)}
+        </span>
+      </div>
+      <p className="text-[13px] text-[var(--color-text-body)]">
+        Created via {lead.created_via ?? 'manual'}
+      </p>
+      {canManage && (
+        <button
+          type="button"
+          className="self-start text-[12px] font-medium"
+          style={{ color: 'var(--color-accent)' }}
+          onClick={() => {
+            const reason = lead.do_not_contact
+              ? null
+              : window.prompt('Reason for do not contact')
+            if (!lead.do_not_contact && !reason) return
+            void fetchClient(`/api/leads/${lead.id}/dnc`, {
+              method: 'POST',
+              body: JSON.stringify({
+                enabled: !lead.do_not_contact,
+                reason,
+              }),
+            }).then(() => {
+              void queryClient.invalidateQueries({ queryKey: ['leads'] })
+            })
+          }}
+        >
+          {lead.do_not_contact ? 'Clear do not contact' : 'Mark do not contact'}
+        </button>
+      )}
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--color-text-muted)] mt-2">
+        Contacts
+      </p>
+      {(contactsQuery.data ?? []).map((contact) => (
+        <div key={contact.id} className="text-[13px] text-[var(--color-text-body)]">
+          {contact.name ?? 'Unnamed'} {contact.email ? `· ${contact.email}` : ''}
+          {canManage && (
+            <button
+              type="button"
+              className="ml-2 text-[12px]"
+              style={{ color: 'var(--color-danger)' }}
+              onClick={() => {
+                if (!window.confirm('Delete this contact?')) return
+                void fetchClient(
+                  `/api/leads/${lead.id}/contacts/${contact.id}`,
+                  { method: 'DELETE' },
+                ).then(() => {
+                  void queryClient.invalidateQueries({
+                    queryKey: ['leads', lead.id, 'contacts'],
+                  })
+                })
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
+      ))}
+      {canEdit && (
+        <div className="flex gap-2">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name"
+            className="flex-1 h-[34px] px-2 rounded-lg border text-[13px]"
+            style={{ borderColor: 'var(--color-border)' }}
+          />
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email"
+            className="flex-1 h-[34px] px-2 rounded-lg border text-[13px]"
+            style={{ borderColor: 'var(--color-border)' }}
+          />
+          <button
+            type="button"
+            className="h-[34px] px-3 rounded-lg text-[12px] font-semibold text-white"
+            style={{ background: 'var(--color-accent)' }}
+            onClick={() => {
+              void fetchClient(`/api/leads/${lead.id}/contacts`, {
+                method: 'POST',
+                body: JSON.stringify({ name, email }),
+              }).then(() => {
+                setName('')
+                setEmail('')
+                void queryClient.invalidateQueries({
+                  queryKey: ['leads', lead.id, 'contacts'],
+                })
+              })
+            }}
+          >
+            Add
+          </button>
+        </div>
+      )}
     </div>
   )
 }

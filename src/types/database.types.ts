@@ -955,10 +955,43 @@ export type Database = {
           assigned_to: string | null
           budget_range: string | null
           company: string | null
-          contact_name: string
+          contact_name: string | null
           converted_project_id: string | null
           created_at: string
-          created_by: string
+          created_by: string | null
+          outreach_status: string
+          enrichment_stage: string
+          outreach_score: number
+          score_breakdown: Json | null
+          score_updated_at: string | null
+          email_normalized: string | null
+          phone_e164: string | null
+          domain: string | null
+          instagram_handle: string | null
+          country: string | null
+          industry: string | null
+          company_size: string | null
+          job_title: string | null
+          created_via: string
+          import_batch_id: string | null
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
+          utm_term: string | null
+          utm_content: string | null
+          referrer: string | null
+          landing_page: string | null
+          consent_marketing: boolean | null
+          consent_at: string | null
+          consent_source: string | null
+          do_not_contact: boolean
+          do_not_contact_reason: string | null
+          last_touch_at: string | null
+          last_touch_channel: string | null
+          touch_count: number
+          channels_touched: string[]
+          next_touch_at: string | null
+          last_inbound_at: string | null
           description: string | null
           email: string | null
           id: string
@@ -979,10 +1012,17 @@ export type Database = {
           assigned_to?: string | null
           budget_range?: string | null
           company?: string | null
-          contact_name: string
+          contact_name?: string | null
           converted_project_id?: string | null
           created_at?: string
-          created_by: string
+          created_by?: string | null
+          outreach_status?: string
+          created_via?: string
+          email_normalized?: string | null
+          job_title?: string | null
+          country?: string | null
+          industry?: string | null
+          domain?: string | null
           description?: string | null
           email?: string | null
           id?: string
@@ -1003,10 +1043,18 @@ export type Database = {
           assigned_to?: string | null
           budget_range?: string | null
           company?: string | null
-          contact_name?: string
+          contact_name?: string | null
           converted_project_id?: string | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
+          outreach_status?: string
+          outreach_score?: number
+          do_not_contact?: boolean
+          do_not_contact_reason?: string | null
+          job_title?: string | null
+          country?: string | null
+          industry?: string | null
+          domain?: string | null
           description?: string | null
           email?: string | null
           id?: string
@@ -1771,6 +1819,9 @@ export type Database = {
         | "indiehacker"
         | "socials"
         | "twitter"
+        | "cal_booking"
+        | "csv_import"
+        | "cold_email"
       lead_stage:
         | "new_lead"
         | "contacted"
@@ -2000,6 +2051,9 @@ export const Constants = {
         "indiehacker",
         "socials",
         "twitter",
+        "cal_booking",
+        "csv_import",
+        "cold_email",
       ],
       lead_stage: [
         "new_lead",

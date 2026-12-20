@@ -156,12 +156,13 @@ export async function getCalendarEntries(
     .gte('next_follow_up', startDate)
     .lte('next_follow_up', endDate)
     .not('next_follow_up', 'is', null)
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   for (const lead of leads ?? []) {
     if (!lead.next_follow_up) continue
     systemEntries.push({
       id: `system-lead-${lead.id}`,
-      title: `Follow-up: ${lead.contact_name}`,
+      title: `Follow-up: ${lead.contact_name ?? 'Lead'}`,
       planned_date: dateOnly(lead.next_follow_up),
       entry_type: 'followup',
       source_type: 'lead',

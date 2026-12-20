@@ -68,7 +68,7 @@ export function LeadDrawer({
     }
     const params = new URLSearchParams()
     params.set('lead_id', lead.id)
-    params.set('name', lead.company ?? lead.contact_name)
+    params.set('name', lead.company ?? lead.contact_name ?? 'Lead')
     if (lead.service_interest) params.set('service_type', lead.service_interest)
     if (lead.budget_range) params.set('budget', lead.budget_range)
     router.push(`/projects/new?${params.toString()}`)

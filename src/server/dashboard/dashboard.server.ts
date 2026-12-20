@@ -149,6 +149,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .from('leads')
     .select('id, created_at', { count: 'exact' })
     .eq('status', 'active')
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   if (isMember) leadsQuery = leadsQuery.eq('assigned_to', user.id)
 
@@ -158,6 +159,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .from('leads')
     .select('id', { count: 'exact' })
     .eq('status', 'active')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', weekAgo)
 
   if (isMember) leadsWeekQuery = leadsWeekQuery.eq('assigned_to', user.id)
@@ -205,6 +207,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .select('id', { count: 'exact' })
     .eq('status', 'active')
     .eq('next_follow_up', today)
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   if (!isAdmin) followUpsQuery = followUpsQuery.eq('assigned_to', user.id)
 
@@ -215,6 +218,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   let recentLeadsQuery = service
     .from('leads')
     .select('id, contact_name, company, stage, created_at')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .order('created_at', { ascending: false })
     .limit(5)
 
@@ -224,7 +228,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const recentLeads: DashboardLead[] = (leadsData ?? []).map((l) => ({
     id: l.id,
-    name: l.contact_name,
+    name: l.contact_name ?? 'Unknown',
     company: l.company,
     stage: capitalizeStage(l.stage),
     date: formatDate(l.created_at),

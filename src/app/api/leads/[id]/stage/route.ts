@@ -47,7 +47,7 @@ export async function PATCH(
         user_id: data.assigned_to,
         type: 'lead_stage_changed',
         title: `Lead marked as ${parsed.data.newStage}`,
-        body: `${data.contact_name} has been moved to ${parsed.data.newStage}`,
+        body: `${data.contact_name ?? 'A lead'} has been moved to ${parsed.data.newStage}`,
         reference_type: 'lead',
         reference_id: id,
         metadata: {

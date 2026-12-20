@@ -53,7 +53,7 @@ export function LeadsTable({
   const filtered = leads.filter((l) => {
     const q = searchQuery.toLowerCase()
     return (
-      l.contact_name.toLowerCase().includes(q) ||
+      (l.contact_name ?? '').toLowerCase().includes(q) ||
       (l.company ?? '').toLowerCase().includes(q) ||
       (l.email ?? '').toLowerCase().includes(q)
     )

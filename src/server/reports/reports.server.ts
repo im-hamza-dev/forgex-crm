@@ -156,6 +156,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
   const { data: stageData } = await service
     .from('leads')
     .select('stage, budget_range')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', from)
 
   const stageCounts: Record<string, number> = {}
@@ -176,12 +177,14 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
     .from('leads')
     .select('created_at, updated_at, budget_range')
     .eq('stage', 'won')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('updated_at', from)
 
   const { data: lostLeads } = await service
     .from('leads')
     .select('id')
     .eq('stage', 'lost')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('updated_at', from)
 
   const wonCount = wonLeads?.length ?? 0
@@ -222,6 +225,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
   const { data: sourceData } = await service
     .from('leads')
     .select('source')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', from)
 
   const sourceCounts: Record<string, number> = {}
@@ -365,6 +369,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
       .from('leads')
       .select('assigned_to')
       .eq('status', 'active')
+      .not('outreach_status', 'in', '(raw,enriched)')
       .in('assigned_to', memberIds)
 
     for (const t of completedTasks ?? []) {
