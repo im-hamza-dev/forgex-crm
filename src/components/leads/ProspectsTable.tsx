@@ -20,6 +20,9 @@ export function ProspectsTable({
   isAdmin: boolean
 }) {
   const [selected, setSelected] = useState<string[]>([])
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteJson, setPasteJson] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const allIds = useMemo(() => leads.map((l) => l.id), [leads])
 
   const toggle = (id: string) => {
@@ -77,6 +80,32 @@ export function ProspectsTable({
           }}
         >
           Export CSV
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            if (selected.length === 0 || selected.length > 25) {
+              toast.error('Select 1 to 25 prospects')
+              return
+            }
+            void fetchClient<{ data: { prompt: string } }>('/api/leads/first-lines/prompt', {
+              method: 'POST',
+              body: JSON.stringify({ leadIds: selected }),
+            })
+              .then(async (res) => {
+                await navigator.clipboard.writeText(res.data.prompt)
+                toast.success('AI prompt copied')
+              })
+              .catch((err: unknown) => {
+                toast.error(err instanceof Error ? err.message : 'Could not copy prompt')
+              })
+          }}
+        >
+          First lines: copy AI prompt
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
+          Paste AI lines
         </Button>
         <Button
           size="sm"
@@ -164,6 +193,83 @@ export function ProspectsTable({
           </tbody>
         </table>
       </div>
+      {pasteOpen && (
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex flex-col gap-3">
+          <textarea
+            className="min-h-[120px] rounded-lg border border-[var(--color-border)] p-3 text-[13px]"
+            placeholder='Paste JSON: { "lead-id": "one sentence" }'
+            value={pasteJson}
+            onChange={(e) => setPasteJson(e.target.value)}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              try {
+                const parsed = JSON.parse(pasteJson) as Record<string, string>
+                const next: Record<string, string> = {}
+                for (const id of selected) {
+                  if (parsed[id]) next[id] = parsed[id]
+                }
+                setDrafts(next)
+              } catch {
+                toast.error('Paste valid JSON only')
+              }
+            }}
+          >
+            Preview
+          </Button>
+          {Object.entries(drafts).map(([id, line]) => (
+            <input
+              key={id}
+              className="h-[36px] px-3 rounded-lg border border-[var(--color-border)] text-[13px]"
+              value={line}
+              onChange={(e) => setDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
+            />
+          ))}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                void fetchClient('/api/leads/first-lines', {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'save', lines: drafts }),
+                })
+                  .then(() => {
+                    toast.success('Draft lines saved')
+                    onChanged()
+                  })
+                  .catch((err: unknown) => {
+                    toast.error(err instanceof Error ? err.message : 'Save failed')
+                  })
+              }}
+            >
+              Save drafts
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void fetchClient('/api/leads/first-lines', {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'approve', leadIds: Object.keys(drafts) }),
+                })
+                  .then(() => {
+                    toast.success('Lines approved')
+                    setPasteOpen(false)
+                    onChanged()
+                  })
+                  .catch((err: unknown) => {
+                    toast.error(err instanceof Error ? err.message : 'Approve failed')
+                  })
+              }}
+            >
+              Approve shown
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

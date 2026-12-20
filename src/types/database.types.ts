@@ -1018,6 +1018,11 @@ export type Database = {
           google_reviews_count: number | null
           city: string | null
           funding_stage: string | null
+          ad_copy_sample: string | null
+          funding_date: string | null
+          accelerator: string | null
+          custom_line: string | null
+          custom_line_status: string
         }
         Insert: {
           assigned_to?: string | null
