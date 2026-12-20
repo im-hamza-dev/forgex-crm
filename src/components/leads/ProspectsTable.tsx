@@ -65,6 +65,12 @@ export function ProspectsTable({
         >
           Export CSV
         </a>
+        <a
+          href="/api/leads/verification/export"
+          className="h-[32px] px-3 inline-flex items-center rounded-lg text-[13px] border border-[var(--color-border)]"
+        >
+          Export for verification
+        </a>
         {isAdmin && (
           <Button size="sm" variant="danger" onClick={() => void run('delete')}>
             Delete

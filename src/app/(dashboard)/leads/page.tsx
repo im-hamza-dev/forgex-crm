@@ -259,6 +259,9 @@ function LeadsPageContent() {
           <Link href="/leads/suppression" className="text-[13px] text-[var(--color-accent)] mr-2">
             Suppression
           </Link>
+          <Link href="/leads/verification" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Verification
+          </Link>
           <button
             type="button"
             onClick={() => {
