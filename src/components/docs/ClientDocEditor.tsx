@@ -35,6 +35,7 @@ import {
 } from './RichDocEditor'
 import { ROUTES } from '@/constants/routes'
 import type { ClientDocument, ClientDocumentSend, DocumentType, ContentType } from '@/types/docs'
+import { AiPromptPanel } from './AiPromptPanel'
 
 const DOCUMENT_TYPES: { value: DocumentType; label: string }[] = [
   { value: 'welcome', label: 'Welcome Letter' },
@@ -542,6 +543,14 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                 ))}
               </select>
             </div>
+
+            {canManage && contentType === 'editor' && (
+              <AiPromptPanel
+                onInsert={(markdown) => {
+                  editorRef.current?.insertMarkdown(markdown)
+                }}
+              />
+            )}
 
             {doc?.sends && doc.sends.length > 0 && (
               <div className="mt-6">

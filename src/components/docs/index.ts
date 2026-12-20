@@ -1,6 +1,7 @@
 export { DocEditor } from './DocEditor'
 export { ClientDocEditor } from './ClientDocEditor'
 export { RichDocEditor } from './RichDocEditor'
+export { AiPromptPanel } from './AiPromptPanel'
 export { DocsListPanel } from './DocsListPanel'
 export { DocsSidebar } from './DocsSidebar'
 export type { DocsFilter } from './DocsSidebar'

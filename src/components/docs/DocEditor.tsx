@@ -11,13 +11,7 @@ import {
   Trash2,
   Eye,
   Pencil,
-  Wand2,
-  ChevronDown,
-  ChevronUp,
-  Check,
-  Copy,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Avatar, Button, toast } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import {
@@ -34,6 +28,7 @@ import {
 } from './RichDocEditor'
 import { ROUTES } from '@/constants/routes'
 import type { InternalDoc, DocCategory, DocStatus } from '@/types/docs'
+import { AiPromptPanel } from './AiPromptPanel'
 
 const CATEGORIES: DocCategory[] = [
   'SOPs',
@@ -114,129 +109,6 @@ function toEditorContent(
   if (value == null) return null
   if (typeof value === 'string') return markdownToDoc(value)
   return value
-}
-
-const MARKDOWN_SYSTEM_PROMPT = `You are a document writer. Output clean Markdown only — no explanation, no code fences, no preamble.
-
-Use standard Markdown:
-- # H1  ## H2  ### H3  #### H4 for headings
-- **bold**  *italic*  ~~strikethrough~~  \`inline code\`
-- - item or * item for bullet lists
-- 1. item for numbered lists
-- - [ ] task  - [x] done task for task lists
-- > text for blockquotes
-- \`\`\` for code blocks
-- --- for horizontal rules
-- [text](url) for links
-- | col | col | for tables
-
-Start the document directly. Do not say "Here is the document" or add any explanation.`
-
-function AiCopyWidget() {
-  const [copied, setCopied] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(MARKDOWN_SYSTEM_PROMPT)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
-  }
-
-  return (
-    <div
-      className="rounded-xl border p-4 flex flex-col gap-3"
-      style={{
-        borderColor: 'var(--color-border)',
-        background: 'var(--color-surface)',
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <Wand2 size={14} style={{ color: 'var(--color-accent)' }} />
-        <p
-          className="text-[12px] font-semibold"
-          style={{ color: 'var(--color-text-heading)' }}
-        >
-          AI Formatting
-        </p>
-      </div>
-      <p
-        className="text-[11px] leading-relaxed"
-        style={{ color: 'var(--color-text-muted)' }}
-      >
-        Copy this prompt into any AI, ask it to write your document, then paste
-        the Markdown response directly into the editor.
-      </p>
-      <div
-        className="rounded-lg border overflow-hidden"
-        style={{ borderColor: 'var(--color-border)' }}
-      >
-        <div
-          className="flex items-center justify-between px-3 py-2 border-b"
-          style={{
-            borderColor: 'var(--color-border)',
-            background: 'var(--color-surface-hover)',
-          }}
-        >
-          <span
-            className="text-[10px] font-semibold uppercase tracking-[0.06em]"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            System Prompt
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded hover:bg-[var(--color-border)] transition-colors"
-              style={{ color: 'var(--color-text-muted)' }}
-            >
-              {expanded ? (
-                <>
-                  <ChevronUp size={10} /> Hide
-                </>
-              ) : (
-                <>
-                  <ChevronDown size={10} /> Preview
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className={cn(
-                'flex items-center gap-1 text-[11px] px-2 py-0.5 rounded transition-colors font-medium',
-                copied
-                  ? 'text-[var(--color-success)]'
-                  : 'text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)]',
-              )}
-            >
-              {copied ? (
-                <>
-                  <Check size={10} /> Copied!
-                </>
-              ) : (
-                <>
-                  <Copy size={10} /> Copy
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-        {expanded && (
-          <pre
-            className="text-[10px] p-3 overflow-auto max-h-[200px] leading-relaxed whitespace-pre-wrap"
-            style={{
-              color: 'var(--color-text-secondary)',
-              background: 'var(--color-page)',
-              fontFamily: 'monospace',
-            }}
-          >
-            {MARKDOWN_SYSTEM_PROMPT}
-          </pre>
-        )}
-      </div>
-    </div>
-  )
 }
 
 interface DocEditorProps {
@@ -672,7 +544,13 @@ export function DocEditor({ doc, docId }: DocEditorProps) {
               </div>
             )}
 
-            {canEdit && <AiCopyWidget />}
+            {canEdit && (
+              <AiPromptPanel
+                onInsert={(markdown) => {
+                  editorRef.current?.insertMarkdown(markdown)
+                }}
+              />
+            )}
           </div>
         </div>
       </div>
