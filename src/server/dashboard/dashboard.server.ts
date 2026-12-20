@@ -358,7 +358,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const { count: repliesThisWeek } = await repliesQuery
 
   const weekAhead = new Date(Date.now() + 7 * 86400000).toISOString()
-  let bookingsQuery = service
+  const bookingsQuery = service
     .from('bookings' as never)
     .select('id, title, start_at, lead_id, attendee_name')
     .gte('start_at', new Date().toISOString())
