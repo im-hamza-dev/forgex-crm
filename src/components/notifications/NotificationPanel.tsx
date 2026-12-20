@@ -83,8 +83,14 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
     time_ago: timeAgo(n.created_at),
   }))
 
-  const unread = enriched.filter((n) => !n.is_read)
-  const read = enriched.filter((n) => n.is_read)
+  const startOfToday = new Date()
+  startOfToday.setHours(0, 0, 0, 0)
+  const today = enriched
+    .filter((n) => new Date(n.created_at) >= startOfToday)
+    .slice(0, 20)
+  const earlier = enriched
+    .filter((n) => new Date(n.created_at) < startOfToday)
+    .slice(0, Math.max(0, 20 - today.length))
 
   return (
     <div
@@ -157,26 +163,26 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
           </div>
         ) : (
           <>
-            {unread.length > 0 && (
+            {today.length > 0 && (
               <div>
                 <div
                   className="px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.06em]"
                   style={{ color: 'var(--color-text-muted)' }}
                 >
-                  Unread
+                  Today
                 </div>
-                {unread.map((n, i) => (
+                {today.map((n, i) => (
                   <NotificationItem
                     key={n.id}
                     notification={n}
-                    isLast={i === unread.length - 1 && read.length === 0}
+                    isLast={i === today.length - 1 && earlier.length === 0}
                     onClick={() => handleNotificationClick(n)}
                   />
                 ))}
               </div>
             )}
 
-            {read.length > 0 && (
+            {earlier.length > 0 && (
               <div>
                 <div
                   className="px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.06em]"
@@ -184,11 +190,11 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
                 >
                   Earlier
                 </div>
-                {read.map((n, i) => (
+                {earlier.map((n, i) => (
                   <NotificationItem
                     key={n.id}
                     notification={n}
-                    isLast={i === read.length - 1}
+                    isLast={i === earlier.length - 1}
                     onClick={() => handleNotificationClick(n)}
                   />
                 ))}

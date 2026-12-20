@@ -24,6 +24,12 @@ export type NotificationType =
   | 'client_doc_sent'
   | 'client_invited'
   | 'team_member_joined'
+  | 'lead_inbound'
+  | 'lead_replied'
+  | 'booking_created'
+  | 'booking_cancelled'
+  | 'import_completed'
+  | 'enrollment_assigned'
 
 export type NotificationReferenceType =
   | 'lead'

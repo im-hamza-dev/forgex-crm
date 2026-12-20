@@ -1813,6 +1813,12 @@ export type Database = {
         | "client_doc_sent"
         | "team_member_joined"
         | "ticket_opened"
+        | "lead_inbound"
+        | "lead_replied"
+        | "booking_created"
+        | "booking_cancelled"
+        | "import_completed"
+        | "enrollment_assigned"
       payment_status: "pending" | "partial" | "paid" | "overdue"
       project_status:
         | "discovery"
@@ -2039,6 +2045,12 @@ export const Constants = {
         "client_doc_sent",
         "team_member_joined",
         "ticket_opened",
+        "lead_inbound",
+        "lead_replied",
+        "booking_created",
+        "booking_cancelled",
+        "import_completed",
+        "enrollment_assigned",
       ],
       payment_status: ["pending", "partial", "paid", "overdue"],
       project_status: [
