@@ -90,7 +90,13 @@ export async function processIntake(input: {
   payload: IntakePayload
   ip: string
   userAgent: string | null
-}): Promise<{ status: number; retryAfter?: number }> {
+}): Promise<{
+  status: number
+  retryAfter?: number
+  leadId?: string | null
+  submissionId?: string
+  formId?: string
+}> {
   const service = createServiceClient()
   const ipHash = hashIp(input.ip || 'unknown')
 
@@ -300,7 +306,7 @@ export async function processIntake(input: {
       .eq('id', submissionId)
   }
 
-  return { status: 200 }
+  return { status: 200, leadId, submissionId, formId }
 }
 
 export async function scrubStaleIntakeIps() {

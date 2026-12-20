@@ -1,6 +1,9 @@
 import { z } from 'zod'
+import { after } from 'next/server'
 import { ENV_SERVER } from '@/constants/env.server'
 import { processIntake } from '@/server/intake/intake.server'
+import { hashIntakeIpAfterCapi, sendCapiEvent } from '@/server/meta/capi'
+import { splitName } from '@/lib/leads/normalize'
 
 const schema = z.object({
   name: z.string().trim().max(200).optional(),
@@ -88,6 +91,43 @@ export async function POST(request: Request) {
         },
       },
     )
+  }
+
+  const formId = parsed.data.form_id ?? 'contact_page'
+  if (result.status === 200 && result.leadId && (formId === 'contact_page' || formId === 'offer_doc')) {
+    after(async () => {
+      const names = splitName(parsed.data.name)
+      await sendCapiEvent({
+        eventName: 'Lead',
+        eventId: parsed.data.meta_event_id,
+        eventSourceUrl: parsed.data.landing_page,
+        leadId: result.leadId,
+        intakeSubmissionId: result.submissionId,
+        customData: formId === 'offer_doc' ? { content_name: 'offer_doc' } : undefined,
+        userData: {
+          email: parsed.data.email,
+          phone: parsed.data.phone,
+          firstName: names.first,
+          lastName: names.last,
+          clientIp: ip,
+          userAgent: request.headers.get('user-agent'),
+          fbp: parsed.data.fbp,
+          fbc: parsed.data.fbc,
+        },
+      })
+      await hashIntakeIpAfterCapi(result.submissionId)
+    })
+  } else if (result.status === 200 && result.leadId && formId === 'blog_subscribe') {
+    after(async () => {
+      await sendCapiEvent({
+        eventName: 'Lead',
+        skip: true,
+        leadId: result.leadId,
+        intakeSubmissionId: result.submissionId,
+        userData: { email: parsed.data.email },
+      })
+      await hashIntakeIpAfterCapi(result.submissionId)
+    })
   }
 
   return Response.json({ ok: true }, { status: 200, headers: corsHeaders(origin) })

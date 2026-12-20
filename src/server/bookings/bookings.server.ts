@@ -40,14 +40,21 @@ type CalPayload = CalBookingFields & {
   payload?: CalBookingFields
 }
 
-export async function handleCalcomEvent(body: CalPayload) {
+export async function handleCalcomEvent(body: CalPayload): Promise<{
+  leadId: string | null
+  uid: string | null
+  email: string | null
+  name: string | null
+  created: boolean
+}> {
+  const empty = { leadId: null, uid: null, email: null, name: null, created: false }
   const trigger = body.triggerEvent ?? ''
   const payload = body.payload ?? body
   const uid = payload.uid
   const startTime = payload.startTime
   const attendee = payload.attendees?.[0]
   const email = normalizeEmail(attendee?.email)
-  if (!uid || !startTime || !email) return
+  if (!uid || !startTime || !email) return empty
 
   const service = createServiceClient()
   const statusMap: Record<string, string> = {
@@ -57,7 +64,7 @@ export async function handleCalcomEvent(body: CalPayload) {
     MEETING_ENDED: 'completed',
   }
   const status = statusMap[trigger]
-  if (!status) return
+  if (!status) return empty
 
   let leadId: string | null = null
   const { data: lead } = await service
@@ -129,6 +136,14 @@ export async function handleCalcomEvent(body: CalPayload) {
   }
   if (leadId && trigger === 'BOOKING_CANCELLED') {
     await notifyBookingCancelled(leadId, payload.title ?? email)
+  }
+
+  return {
+    leadId,
+    uid,
+    email,
+    name: attendee?.name ?? null,
+    created: trigger === 'BOOKING_CREATED',
   }
 }
 

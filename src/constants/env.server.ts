@@ -15,4 +15,8 @@ export const ENV_SERVER = {
   TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY ?? '',
   DEFAULT_PHONE_COUNTRY: process.env.DEFAULT_PHONE_COUNTRY ?? 'US',
   APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? '',
+  META_PIXEL_ID: process.env.META_PIXEL_ID ?? '',
+  META_CAPI_ACCESS_TOKEN: process.env.META_CAPI_ACCESS_TOKEN ?? '',
+  META_CAPI_TEST_EVENT_CODE: process.env.META_CAPI_TEST_EVENT_CODE ?? '',
+  META_GRAPH_API_VERSION: process.env.META_GRAPH_API_VERSION ?? 'v21.0',
 } as const
