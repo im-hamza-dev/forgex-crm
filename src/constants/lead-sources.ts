@@ -81,7 +81,7 @@ export const LEAD_SOURCE_FILTER_OPTIONS: { value: string; label: string }[] = [
   ...LEAD_SOURCES,
   ...UNMAPPED_LEGACY_SOURCES.map((value) => ({
     value,
-    label: LEGACY_SOURCE_LABELS[value],
+    label: LEGACY_SOURCE_LABELS[value] ?? value,
   })),
 ]
 
