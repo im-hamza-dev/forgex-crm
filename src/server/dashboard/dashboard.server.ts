@@ -51,6 +51,12 @@ export interface DashboardData {
   role: TeamRole
   pendingBlogReviews: number
   openTickets: number
+  hotLeads: number
+  repliesThisWeek: number
+  meetingsBooked: number
+  outreachDue: number
+  blogSubscribesToday: number
+  upcomingBookings: { id: string; title: string; start_at: string; lead_id: string | null }[]
 }
 
 type ActivityRow = {
@@ -149,6 +155,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .from('leads')
     .select('id, created_at', { count: 'exact' })
     .eq('status', 'active')
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   if (isMember) leadsQuery = leadsQuery.eq('assigned_to', user.id)
 
@@ -158,6 +165,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .from('leads')
     .select('id', { count: 'exact' })
     .eq('status', 'active')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', weekAgo)
 
   if (isMember) leadsWeekQuery = leadsWeekQuery.eq('assigned_to', user.id)
@@ -205,6 +213,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .select('id', { count: 'exact' })
     .eq('status', 'active')
     .eq('next_follow_up', today)
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   if (!isAdmin) followUpsQuery = followUpsQuery.eq('assigned_to', user.id)
 
@@ -215,8 +224,9 @@ export async function getDashboardData(): Promise<DashboardData> {
   let recentLeadsQuery = service
     .from('leads')
     .select('id, contact_name, company, stage, created_at')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .order('created_at', { ascending: false })
-    .limit(5)
+    .limit(8)
 
   if (isMember) recentLeadsQuery = recentLeadsQuery.eq('assigned_to', user.id)
 
@@ -224,7 +234,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const recentLeads: DashboardLead[] = (leadsData ?? []).map((l) => ({
     id: l.id,
-    name: l.contact_name,
+    name: l.contact_name ?? 'Unknown',
     company: l.company,
     stage: capitalizeStage(l.stage),
     date: formatDate(l.created_at),
@@ -236,7 +246,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     .from('lead_activity' as never)
     .select('action, actor_name, created_at, lead_id')
     .order('created_at', { ascending: false })
-    .limit(10)
+    .limit(15)
 
   if (isMember) {
     const { data: myLeads } = await service
@@ -331,6 +341,63 @@ export async function getDashboardData(): Promise<DashboardData> {
     followUpsSub: 'Due today',
   }
 
+  let hotQuery = service
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .gte('outreach_score', 70)
+    .not('outreach_status', 'in', '(raw,enriched)')
+  if (isMember) hotQuery = hotQuery.eq('assigned_to', user.id)
+  const { count: hotLeads } = await hotQuery
+
+  let repliesQuery = service
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .eq('outreach_status', 'replied')
+    .gte('last_inbound_at', weekAgo)
+  if (isMember) repliesQuery = repliesQuery.eq('assigned_to', user.id)
+  const { count: repliesThisWeek } = await repliesQuery
+
+  const weekAhead = new Date(Date.now() + 7 * 86400000).toISOString()
+  const bookingsQuery = service
+    .from('bookings' as never)
+    .select('id, title, start_at, lead_id, attendee_name')
+    .gte('start_at', new Date().toISOString())
+    .lte('start_at', weekAhead)
+    .order('start_at', { ascending: true })
+    .limit(10)
+  const { data: bookingRows } = await bookingsQuery
+  let upcomingBookings = ((bookingRows ?? []) as {
+    id: string
+    title: string | null
+    start_at: string
+    lead_id: string | null
+    attendee_name: string | null
+  }[]).map((b) => ({
+    id: b.id,
+    title: b.title ?? b.attendee_name ?? 'Booking',
+    start_at: b.start_at,
+    lead_id: b.lead_id,
+  }))
+  if (isMember) {
+    const { data: myLeads } = await service.from('leads').select('id').eq('assigned_to', user.id)
+    const ids = new Set((myLeads ?? []).map((l) => l.id))
+    upcomingBookings = upcomingBookings.filter((b) => b.lead_id && ids.has(b.lead_id))
+  }
+
+  let outreachQuery = service
+    .from('enrollments' as never)
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'active')
+    .lte('next_run_at', `${today}T23:59:59.999Z`)
+  if (isMember) outreachQuery = outreachQuery.eq('assigned_to', user.id)
+  const { count: outreachDue } = await outreachQuery
+
+  const { count: blogSubscribesToday } = await service
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .eq('source', 'blog_subscribe')
+    .gte('created_at', `${today}T00:00:00.000Z`)
+
   return {
     kpis,
     recentLeads,
@@ -339,5 +406,11 @@ export async function getDashboardData(): Promise<DashboardData> {
     role,
     pendingBlogReviews,
     openTickets,
+    hotLeads: hotLeads ?? 0,
+    repliesThisWeek: repliesThisWeek ?? 0,
+    meetingsBooked: upcomingBookings.length,
+    outreachDue: outreachDue ?? 0,
+    blogSubscribesToday: blogSubscribesToday ?? 0,
+    upcomingBookings,
   }
 }

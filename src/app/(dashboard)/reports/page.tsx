@@ -59,6 +59,47 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       </div>
 
       <TeamActivityTable stats={data.teamStats} />
+
+      <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <h3 className="text-[16px] font-bold mb-2">Outreach reply rate by channel</h3>
+        <p className="text-[12px] text-[var(--color-text-muted)] mb-3">
+          Replies divided by outbound done touches in the selected range.
+        </p>
+        {data.touchesByChannel.map((row) => (
+          <p key={row.channel} className="text-[13px]">
+            {row.channel}: {row.replies}/{row.outbound}
+            {row.outbound ? ` (${Math.round((row.replies / row.outbound) * 100)}%)` : ''}
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <h3 className="text-[16px] font-bold mb-2">Campaigns</h3>
+        {data.campaigns.map((row) => (
+          <p key={row.campaign} className="text-[13px]">
+            {row.campaign}: {row.enrolled} enrolled, {row.replied} replied, {row.booked} booked
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <h3 className="text-[16px] font-bold mb-2">Import yield</h3>
+        {data.imports.map((row) => (
+          <p key={row.batch} className="text-[13px]">
+            {row.batch}: raw {row.raw_count} → qualified {row.qualified} → replied {row.replied} →
+            booked {row.booked}
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <h3 className="text-[16px] font-bold mb-2">Bookings per week</h3>
+        {data.bookingsByWeek.map((row) => (
+          <p key={row.week} className="text-[13px]">
+            {row.week}: {row.booked} booked, {row.completed} completed
+          </p>
+        ))}
+      </div>
     </DashboardShell>
   )
 }

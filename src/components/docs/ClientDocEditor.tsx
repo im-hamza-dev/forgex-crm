@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
@@ -35,6 +35,7 @@ import {
 } from './RichDocEditor'
 import { ROUTES } from '@/constants/routes'
 import type { ClientDocument, ClientDocumentSend, DocumentType, ContentType } from '@/types/docs'
+import { AiPromptPanel } from './AiPromptPanel'
 
 const DOCUMENT_TYPES: { value: DocumentType; label: string }[] = [
   { value: 'welcome', label: 'Welcome Letter' },
@@ -96,7 +97,10 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
     if (md === '__LEGACY_TIPTAP__') return null
     return markdownToDoc(md)
   })
-  const [fileUrl, setFileUrl] = useState<string | null>(doc?.file_url ?? null)
+  const [fileUrl, setFileUrl] = useState<string | null>(
+    doc?.storage_path ?? doc?.file_url ?? null,
+  )
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(
     doc?.file_name ?? null,
   )
@@ -104,6 +108,47 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
   const [currentDocId, setCurrentDocId] = useState<string | null>(
     doc?.id ?? null,
   )
+
+  useEffect(() => {
+    let cancelled = false
+    async function resolvePreview() {
+      if (!fileUrl) {
+        setPreviewUrl(null)
+        return
+      }
+      if (fileUrl.startsWith('http') && fileUrl.includes('/storage/v1/object/sign/')) {
+        setPreviewUrl(fileUrl)
+        return
+      }
+      try {
+        if (currentDocId && fileUrl === (doc?.storage_path ?? doc?.file_url)) {
+          const res = await fetch(
+            `/api/files/signed-url?resource=client_document&id=${currentDocId}`,
+          )
+          if (res.ok) {
+            const json = (await res.json()) as { data?: { url?: string } }
+            if (!cancelled) setPreviewUrl(json.data?.url ?? null)
+            return
+          }
+        }
+        const supabase = createClient()
+        if (!fileUrl.includes('://')) {
+          const { data } = await supabase.storage
+            .from('client-documents')
+            .createSignedUrl(fileUrl, 300)
+          if (!cancelled) setPreviewUrl(data?.signedUrl ?? null)
+          return
+        }
+        if (!cancelled) setPreviewUrl(fileUrl)
+      } catch {
+        if (!cancelled) setPreviewUrl(null)
+      }
+    }
+    void resolvePreview()
+    return () => {
+      cancelled = true
+    }
+  }, [fileUrl, currentDocId, doc?.storage_path, doc?.file_url])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sendModalOpen, setSendModalOpen] = useState(false)
   const [selectedClients, setSelectedClients] = useState<string[]>([])
@@ -129,6 +174,7 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
         ...(currentDocId ? {} : { content_type: contentType }),
         body: contentType === 'editor' ? (body ?? null) : null,
         file_url: contentType === 'pdf' ? fileUrl : null,
+        storage_path: contentType === 'pdf' ? fileUrl : null,
         file_name: contentType === 'pdf' ? fileName : null,
       }
       if (currentDocId) {
@@ -165,15 +211,13 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
     setFileUploading(true)
     try {
       const supabase = createClient()
-      const path = `${Date.now()}-${file.name.replace(/\s+/g, '-')}`
+      const parentId = doc?.id ?? 'pending'
+      const path = `${parentId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100)}`
       const { error } = await supabase.storage
         .from('client-documents')
         .upload(path, file, { upsert: true })
       if (error) throw error
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('client-documents').getPublicUrl(path)
-      setFileUrl(publicUrl)
+      setFileUrl(path)
       setFileName(file.name)
       toast.success('PDF uploaded')
     } catch (err) {
@@ -341,8 +385,9 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                     >
                       PDF document — preview not available in edit mode
                     </p>
+                    {previewUrl ? (
                     <iframe
-                      src={fileUrl}
+                      src={previewUrl}
                       className="w-full rounded-xl border"
                       style={{
                         height: '600px',
@@ -350,6 +395,11 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                       }}
                       title="PDF Preview"
                     />
+                    ) : (
+                      <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
+                        Loading PDF preview…
+                      </p>
+                    )}
                   </div>
                 ) : body ? (
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -481,8 +531,9 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                         </button>
                       )}
                     </div>
+                    {previewUrl ? (
                     <iframe
-                      src={fileUrl}
+                      src={previewUrl}
                       className="w-full rounded-xl border"
                       style={{
                         height: '600px',
@@ -490,6 +541,11 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                       }}
                       title="PDF Preview"
                     />
+                    ) : (
+                      <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
+                        Loading PDF preview…
+                      </p>
+                    )}
                   </div>
                 )}
                 {!fileUrl && !canManage && (
@@ -542,6 +598,14 @@ export function ClientDocEditor({ doc }: ClientDocEditorProps) {
                 ))}
               </select>
             </div>
+
+            {canManage && contentType === 'editor' && (
+              <AiPromptPanel
+                onInsert={(markdown) => {
+                  editorRef.current?.insertMarkdown(markdown)
+                }}
+              />
+            )}
 
             {doc?.sends && doc.sends.length > 0 && (
               <div className="mt-6">

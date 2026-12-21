@@ -8,8 +8,9 @@ import { ok, created, badRequest } from '@/lib/api/responses'
 
 const schema = z.object({
   file_name: z.string().min(1),
-  file_url: z.string().url(),
-  file_size: z.number().int().nonnegative(),
+  file_url: z.string().min(1).optional(),
+  storage_path: z.string().min(1),
+  file_size: z.number().int().nonnegative().max(25 * 1024 * 1024),
   mime_type: z.string().nullable().optional(),
   note_id: z.string().uuid().nullable().optional(),
 })
@@ -38,7 +39,10 @@ export async function POST(
     if (!parsed.success) {
       return badRequest(parsed.error.issues[0]?.message ?? 'Invalid input')
     }
-    const data = await createLeadAttachment(id, parsed.data)
+    const data = await createLeadAttachment(id, {
+      ...parsed.data,
+      file_url: parsed.data.storage_path,
+    })
     return created(data)
   } catch (error) {
     return handleRouteError(error)

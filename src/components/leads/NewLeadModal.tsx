@@ -22,6 +22,10 @@ const schema = z.object({
   email: z.string().email('Invalid email').or(z.literal('')).optional(),
   phone: z.string().optional(),
   linkedin_url: z.string().optional(),
+  job_title: z.string().optional(),
+  country: z.string().optional(),
+  industry: z.string().optional(),
+  domain: z.string().optional(),
   source: LEAD_SOURCE_CREATE_SCHEMA,
   service_interest: z.string().optional(),
   budget_range: z.string().optional(),
@@ -139,6 +143,7 @@ export function NewLeadModal({
       .from('profiles')
       .select('id, full_name')
       .eq('is_active', true)
+      .neq('role', 'client')
       .then(({ data }) => {
         setTeamOptions([
           { value: '', label: 'Unassigned' },
@@ -268,6 +273,27 @@ export function NewLeadModal({
               <div>
                 <FieldLabel>LinkedIn URL</FieldLabel>
                 <ModalInput {...register('linkedin_url')} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <FieldLabel>Job title</FieldLabel>
+                <ModalInput {...register('job_title')} />
+              </div>
+              <div>
+                <FieldLabel>Country</FieldLabel>
+                <ModalInput {...register('country')} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <FieldLabel>Industry</FieldLabel>
+                <ModalInput {...register('industry')} />
+              </div>
+              <div>
+                <FieldLabel>Website / domain</FieldLabel>
+                <ModalInput {...register('domain')} />
               </div>
             </div>
 

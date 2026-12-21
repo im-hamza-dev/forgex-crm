@@ -60,6 +60,11 @@ export interface ReportsData {
   activeProjects: ActiveProject[]
   teamStats: TeamStat[]
   dateRange: string
+  funnel: { stage: string; count: number }[]
+  touchesByChannel: { channel: string; outbound: number; replies: number }[]
+  bookingsByWeek: { week: string; booked: number; completed: number }[]
+  campaigns: { campaign: string; enrolled: number; active: number; replied: number; booked: number }[]
+  imports: { batch: string; raw_count: number; qualified: number; replied: number; booked: number }[]
 }
 
 type ProfileEmbed = { full_name: string | null; avatar_url: string | null } | null
@@ -156,6 +161,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
   const { data: stageData } = await service
     .from('leads')
     .select('stage, budget_range')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', from)
 
   const stageCounts: Record<string, number> = {}
@@ -176,12 +182,14 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
     .from('leads')
     .select('created_at, updated_at, budget_range')
     .eq('stage', 'won')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('updated_at', from)
 
   const { data: lostLeads } = await service
     .from('leads')
     .select('id')
     .eq('stage', 'lost')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('updated_at', from)
 
   const wonCount = wonLeads?.length ?? 0
@@ -222,6 +230,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
   const { data: sourceData } = await service
     .from('leads')
     .select('source')
+    .not('outreach_status', 'in', '(raw,enriched)')
     .gte('created_at', from)
 
   const sourceCounts: Record<string, number> = {}
@@ -365,6 +374,7 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
       .from('leads')
       .select('assigned_to')
       .eq('status', 'active')
+      .not('outreach_status', 'in', '(raw,enriched)')
       .in('assigned_to', memberIds)
 
     for (const t of completedTasks ?? []) {
@@ -397,6 +407,12 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
     }))
     .sort((a, b) => b.tasksCompleted - a.tasksCompleted)
 
+  const to = new Date().toISOString()
+  const rpc = async <T>(fn: string) => {
+    const { data } = await service.rpc(fn as never, { p_from: from, p_to: to } as never)
+    return (data ?? []) as T[]
+  }
+
   return {
     pipelineStages,
     pipelineKpis,
@@ -405,5 +421,26 @@ export async function getReportsData(dateRange = 'Last 30 days'): Promise<Report
     activeProjects,
     teamStats,
     dateRange,
+    funnel: await rpc<{ stage: string; count: number }>('report_funnel'),
+    touchesByChannel: await rpc<{ channel: string; outbound: number; replies: number }>(
+      'report_reply_rate_by_channel',
+    ),
+    bookingsByWeek: await rpc<{ week: string; booked: number; completed: number }>(
+      'report_bookings_by_week',
+    ),
+    campaigns: await rpc<{
+      campaign: string
+      enrolled: number
+      active: number
+      replied: number
+      booked: number
+    }>('report_campaign_performance'),
+    imports: await rpc<{
+      batch: string
+      raw_count: number
+      qualified: number
+      replied: number
+      booked: number
+    }>('report_import_batch_yield'),
   }
 }

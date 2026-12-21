@@ -61,7 +61,13 @@ export function useTeamActions() {
   }
 
   const updateRole = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: 'manager' | 'member' }) =>
+    mutationFn: ({
+      id,
+      role,
+    }: {
+      id: string
+      role: 'admin' | 'manager' | 'member'
+    }) =>
       fetchClient(`/api/team/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ action: 'update_role', role }),
@@ -70,10 +76,19 @@ export function useTeamActions() {
   })
 
   const deactivate = useMutation({
+    mutationFn: ({ id, reassignTo }: { id: string; reassignTo: string }) =>
+      fetchClient(`/api/team/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'deactivate', reassign_to: reassignTo }),
+      }),
+    onSuccess: () => invalidate(),
+  })
+
+  const resendInvite = useMutation({
     mutationFn: (id: string) =>
       fetchClient(`/api/team/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ action: 'deactivate' }),
+        body: JSON.stringify({ action: 'resend_invite' }),
       }),
     onSuccess: () => invalidate(),
   })
@@ -114,5 +129,13 @@ export function useTeamActions() {
     onSuccess: () => invalidate(),
   })
 
-  return { updateRole, deactivate, reactivate, cancelInvite, revokeClient, reinstateClient }
+  return {
+    updateRole,
+    deactivate,
+    reactivate,
+    cancelInvite,
+    resendInvite,
+    revokeClient,
+    reinstateClient,
+  }
 }

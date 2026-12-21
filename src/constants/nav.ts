@@ -12,6 +12,7 @@ import {
   UserSquare,
   Settings2,
   Mail,
+  Send,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ROUTES } from './routes'
@@ -45,6 +46,12 @@ const ALL_GROUPS: NavGroup[] = [
         label: 'Leads',
         href: ROUTES.LEADS,
         icon: Users,
+        permission: 'canViewLeads',
+      },
+      {
+        label: 'Outreach',
+        href: ROUTES.OUTREACH,
+        icon: Send,
         permission: 'canViewLeads',
       },
       {

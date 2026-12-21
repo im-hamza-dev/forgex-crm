@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { Trash2, Download } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FileViewer, toast, type ViewerFile } from '@/components/ui'
 import { createClient } from '@/lib/supabase/client'
@@ -13,6 +13,11 @@ import {
   useLeadAttachments,
 } from '@/hooks/useLeads'
 import { canDeleteAttachment } from '@/lib/leads-permissions'
+import { buildStoragePath, ALLOWED_FILE_MIMES, MAX_UPLOAD_BYTES } from '@/lib/storage/paths'
+import {
+  SignedDownloadButton,
+  SignedPreviewButton,
+} from '@/components/files/SignedFileActions'
 import type { Lead } from '@/types/leads'
 
 interface LeadDrawerAttachmentsProps {
@@ -49,9 +54,19 @@ export function LeadDrawerAttachments({ lead }: LeadDrawerAttachmentsProps) {
 
   const handleUpload = async (file: File) => {
     try {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        toast.error('File must be 25 MB or smaller')
+        return
+      }
+      if (
+        file.type &&
+        !ALLOWED_FILE_MIMES.includes(file.type as (typeof ALLOWED_FILE_MIMES)[number])
+      ) {
+        toast.error('That file type is not allowed')
+        return
+      }
       const supabase = createClient()
-      const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-      const path = `${lead.id}/${safeName}`
+      const path = buildStoragePath('lead_attachment', lead.id, file.name)
 
       const { error: uploadError } = await supabase.storage
         .from('lead-attachments')
@@ -67,14 +82,10 @@ export function LeadDrawerAttachments({ lead }: LeadDrawerAttachmentsProps) {
         return
       }
 
-      const { data: urlData } = supabase.storage
-        .from('lead-attachments')
-        .getPublicUrl(path)
-
       await createAttachment.mutateAsync({
         leadId: lead.id,
         file_name: file.name,
-        file_url: urlData.publicUrl,
+        storage_path: path,
         file_size: file.size,
         mime_type: file.type || null,
       })
@@ -149,26 +160,22 @@ export function LeadDrawerAttachments({ lead }: LeadDrawerAttachmentsProps) {
                 {getFileIcon(file.mime_type)}
               </span>
               <div className="flex-1 min-w-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewFile({
-                      id: file.id,
-                      name: file.file_name,
-                      url: file.file_url,
-                      mimeType: file.mime_type ?? 'application/octet-stream',
-                      size: file.file_size
-                        ? file.file_size > 1024 * 1024
-                          ? `${(file.file_size / (1024 * 1024)).toFixed(1)} MB`
-                          : `${Math.round(file.file_size / 1024)} KB`
-                        : undefined,
-                      uploadedBy: file.uploader?.full_name ?? undefined,
-                    })
+                <SignedPreviewButton
+                  resource="lead_attachment"
+                  fileId={file.id}
+                  name={file.file_name}
+                  mimeType={file.mime_type ?? 'application/octet-stream'}
+                  size={
+                    file.file_size
+                      ? file.file_size > 1024 * 1024
+                        ? `${(file.file_size / (1024 * 1024)).toFixed(1)} MB`
+                        : `${Math.round(file.file_size / 1024)} KB`
+                      : undefined
                   }
+                  uploadedBy={file.uploader?.full_name ?? undefined}
+                  onPreview={setPreviewFile}
                   className="text-[13px] font-medium text-[var(--color-text-heading)] truncate block hover:text-[var(--color-accent)] transition-colors text-left w-full"
-                >
-                  {file.file_name}
-                </button>
+                />
                 <p className="text-[11px] text-[var(--color-text-muted)]">
                   {formatBytes(file.file_size)} ·{' '}
                   {file.uploader?.full_name ?? 'Uploader'} ·{' '}
@@ -178,17 +185,11 @@ export function LeadDrawerAttachments({ lead }: LeadDrawerAttachmentsProps) {
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <a
-                  href={file.file_url}
-                  download={file.file_name}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-7 h-7 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-body)] transition-all"
-                  aria-label="Download"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Download size={13} />
-                </a>
+                <SignedDownloadButton
+                  resource="lead_attachment"
+                  fileId={file.id}
+                  fileName={file.file_name}
+                />
                 {canDeleteAttachment(profile, file.uploaded_by) && (
                   <button
                     type="button"

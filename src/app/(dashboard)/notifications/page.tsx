@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DashboardShell } from '@/components/layout'
 import { Tabs } from '@/components/ui'
@@ -14,6 +14,12 @@ const TYPE_TO_FILTER: Record<string, NotificationFilter> = {
   lead_assigned: 'leads',
   lead_note_added: 'leads',
   lead_stage_changed: 'leads',
+  lead_inbound: 'leads',
+  lead_replied: 'leads',
+  booking_created: 'leads',
+  booking_cancelled: 'leads',
+  import_completed: 'leads',
+  enrollment_assigned: 'leads',
   project_updated: 'projects',
   project_member_added: 'projects',
   project_overdue: 'projects',
@@ -66,6 +72,8 @@ const NAVIGATION_MAP: Record<string, (id: string) => string> = {
 export default function NotificationsPage() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<NotificationFilter>('all')
+  const [visibleCount, setVisibleCount] = useState(30)
+  const sentinelRef = useRef<HTMLDivElement>(null)
   const {
     notifications,
     unreadCount,
@@ -80,6 +88,19 @@ export default function NotificationsPage() {
   }))
 
   const filtered = filterNotifications(enriched, activeTab)
+  const visible = filtered.slice(0, visibleCount)
+
+  useEffect(() => {
+    const node = sentinelRef.current
+    if (!node) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        setVisibleCount((count) => Math.min(count + 30, filtered.length))
+      }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [filtered.length])
 
   const filterTabs = [
     { id: 'all', label: 'All' },
@@ -126,7 +147,10 @@ export default function NotificationsPage() {
       <Tabs
         items={filterTabs}
         active={activeTab}
-        onChange={(id) => setActiveTab(id as NotificationFilter)}
+        onChange={(id) => {
+          setActiveTab(id as NotificationFilter)
+          setVisibleCount(30)
+        }}
         className="mb-4"
       />
 
@@ -151,14 +175,21 @@ export default function NotificationsPage() {
             </p>
           </div>
         ) : (
-          filtered.map((n, i) => (
+          <>
+          {visible.map((n, i) => (
             <NotificationItem
               key={n.id}
               notification={n}
-              isLast={i === filtered.length - 1}
+              isLast={i === visible.length - 1}
               onClick={() => handleClick(n)}
             />
-          ))
+          ))}
+          {visibleCount < filtered.length && (
+            <div ref={sentinelRef} className="py-4 text-center text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+              Loading more…
+            </div>
+          )}
+          </>
         )}
       </div>
     </DashboardShell>

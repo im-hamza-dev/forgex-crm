@@ -15,6 +15,7 @@ import type {
   LeadFilters,
   LeadNote,
   LeadStage,
+  PaginatedLeads,
 } from '@/types/leads'
 
 type ApiData<T> = { data: T }
@@ -29,6 +30,16 @@ function cleanParams(
   if (filters.assigned_to) params.assigned_to = filters.assigned_to
   if (filters.priority) params.priority = filters.priority
   if (filters.status) params.status = filters.status
+  if (filters.page) params.page = String(filters.page)
+  if (filters.pageSize) params.pageSize = String(filters.pageSize)
+  if (filters.view) params.view = filters.view
+  if (filters.outreachStatus) params.outreachStatus = filters.outreachStatus
+  if (filters.minScore != null) params.minScore = String(filters.minScore)
+  if (filters.sort) params.sort = filters.sort
+  if (filters.maxScore != null) params.maxScore = String(filters.maxScore)
+  if (filters.batch) params.batch = filters.batch
+  if (filters.country) params.country = filters.country
+  if (filters.source) params.source = filters.source
   return Object.keys(params).length ? params : undefined
 }
 
@@ -36,12 +47,27 @@ export function useLeads(filters?: LeadFilters) {
   return useQuery({
     queryKey: queryKeys.leads.list(filters as Record<string, string | undefined>),
     queryFn: async () => {
-      const res = await fetchClient<ApiData<Lead[]>>(ROUTES.API.LEADS, {
+      const res = await fetchClient<ApiData<PaginatedLeads>>(ROUTES.API.LEADS, {
         params: cleanParams(filters),
       })
       return res.data
     },
     refetchOnWindowFocus: true,
+  })
+}
+
+export function useLeadStageCounts(filters?: LeadFilters) {
+  return useQuery({
+    queryKey: [...queryKeys.leads.all, 'stage-counts', filters ?? {}],
+    queryFn: async () => {
+      const res = await fetchClient<ApiData<Record<string, number>>>(
+        ROUTES.API.LEADS,
+        {
+          params: { ...(cleanParams(filters) ?? {}), counts: 'stages' },
+        },
+      )
+      return res.data
+    },
   })
 }
 
@@ -352,13 +378,13 @@ export function useCreateLeadAttachment() {
     mutationFn: async ({
       leadId,
       file_name,
-      file_url,
+      storage_path,
       file_size,
       mime_type,
     }: {
       leadId: string
       file_name: string
-      file_url: string
+      storage_path: string
       file_size: number
       mime_type?: string | null
     }) => {
@@ -366,7 +392,13 @@ export function useCreateLeadAttachment() {
         `${ROUTES.API.LEAD(leadId)}/attachments`,
         {
           method: 'POST',
-          body: JSON.stringify({ file_name, file_url, file_size, mime_type }),
+          body: JSON.stringify({
+            file_name,
+            storage_path,
+            file_url: storage_path,
+            file_size,
+            mime_type,
+          }),
         },
       )
       return res.data

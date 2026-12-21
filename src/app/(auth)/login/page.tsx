@@ -190,7 +190,8 @@ function LoginForm() {
   } else if (errorParam === 'access_revoked') {
     errorMessage = 'Your portal access has been revoked. Contact Forgex for help.'
   } else if (errorParam === 'account_inactive') {
-    errorMessage = 'This account is inactive. Contact your administrator.'
+    errorMessage =
+      'This account has been deactivated. Ask an admin to reactivate it before signing in.'
   }
 
   const [showPassword, setShowPassword] = useState(false)

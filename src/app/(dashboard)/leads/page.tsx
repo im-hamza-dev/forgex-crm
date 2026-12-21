@@ -9,6 +9,7 @@ import {
   LeadsKanban,
   LeadsToolbar,
   LeadsTable,
+  ProspectsTable,
   LeadDrawer,
   NewLeadModal,
   type LeadsView,
@@ -18,6 +19,7 @@ import { useCreateLead, useDeleteLead, useLeads } from '@/hooks/useLeads'
 import { createClient } from '@/lib/supabase/client'
 import { canDeleteLead } from '@/lib/leads-permissions'
 import type { Lead, LeadFilters } from '@/types/leads'
+import Link from 'next/link'
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -58,6 +60,10 @@ function LeadsPageContent() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [view, setView] = useState<LeadsView>('kanban')
+  const [pipelineView, setPipelineView] = useState<'pipeline' | 'prospects'>(
+    searchParams.get('view') === 'prospects' ? 'prospects' : 'pipeline',
+  )
+  const [page, setPage] = useState(1)
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
@@ -119,6 +125,10 @@ function LeadsPageContent() {
       priority: priorityFilter || undefined,
       status: statusFilter || undefined,
       assigned_to: assignedToFilter || undefined,
+      view: pipelineView,
+      page,
+      pageSize: view === 'kanban' ? 200 : 50,
+      batch: searchParams.get('batch') || undefined,
     }),
     [
       debouncedSearch,
@@ -126,6 +136,10 @@ function LeadsPageContent() {
       priorityFilter,
       statusFilter,
       assignedToFilter,
+      pipelineView,
+      page,
+      view,
+      searchParams,
     ],
   )
 
@@ -157,10 +171,14 @@ function LeadsPageContent() {
       })
   }, [])
 
-  const { data: leads = [], isLoading, isError, error, refetch } =
+  const { data: leadsPage, isLoading, isError, error, refetch } =
     useLeads(filters)
+  const leads = leadsPage?.data ?? []
+  const total = leadsPage?.total ?? 0
   const createLead = useCreateLead()
   const deleteLead = useDeleteLead()
+  const canSeeProspects =
+    profile?.role === 'admin' || profile?.role === 'manager'
 
   const selectedLead =
     leads.find((l) => l.id === selectedLeadId) ?? null
@@ -187,6 +205,10 @@ function LeadsPageContent() {
     email?: string
     phone?: string
     linkedin_url?: string
+    job_title?: string
+    country?: string
+    industry?: string
+    domain?: string
     source: string
     service_interest?: string
     budget_range?: string
@@ -205,6 +227,10 @@ function LeadsPageContent() {
         email: values.email || null,
         phone: values.phone || null,
         linkedin_url: values.linkedin_url || null,
+        job_title: values.job_title || null,
+        country: values.country || null,
+        industry: values.industry || null,
+        domain: values.domain || null,
         source: values.source,
         service_interest: values.service_interest || null,
         budget_range: values.budget_range || null,
@@ -225,6 +251,60 @@ function LeadsPageContent() {
 
   return (
     <DashboardShell title="Leads" notificationCount={0}>
+      {canSeeProspects && (
+        <div className="flex items-center gap-2 mb-3">
+          <Link href="/leads/import" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Import
+          </Link>
+          <Link href="/leads/suppression" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Suppression
+          </Link>
+          <Link href="/leads/verification" className="text-[13px] text-[var(--color-accent)] mr-2">
+            Verification
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setPipelineView('pipeline')
+              setPage(1)
+            }}
+            className="h-[32px] px-3 rounded-lg text-[13px] font-medium border"
+            style={{
+              borderColor:
+                pipelineView === 'pipeline'
+                  ? 'var(--color-accent)'
+                  : 'var(--color-border)',
+              color:
+                pipelineView === 'pipeline'
+                  ? 'var(--color-accent)'
+                  : 'var(--color-text-muted)',
+            }}
+          >
+            Pipeline
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPipelineView('prospects')
+              setPage(1)
+            }}
+            className="h-[32px] px-3 rounded-lg text-[13px] font-medium border"
+            style={{
+              borderColor:
+                pipelineView === 'prospects'
+                  ? 'var(--color-accent)'
+                  : 'var(--color-border)',
+              color:
+                pipelineView === 'prospects'
+                  ? 'var(--color-accent)'
+                  : 'var(--color-text-muted)',
+            }}
+          >
+            Prospects
+          </button>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-4 mb-4">
         <LeadsToolbar
           view={view}
@@ -273,7 +353,27 @@ function LeadsPageContent() {
         </p>
       )}
 
-      {!isLoading && !isError && leads.length === 0 && (
+      {!isLoading && !isError && pipelineView === 'prospects' && leads.length === 0 && (
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-16 text-center">
+          <p className="text-[16px] font-semibold text-[var(--color-text-heading)] mb-1">
+            No prospects yet
+          </p>
+          <p className="text-[13px] text-[var(--color-text-muted)]">
+            Imported raw and enriched leads will appear here.
+          </p>
+        </div>
+      )}
+
+      {!isLoading && !isError && pipelineView === 'prospects' && leads.length > 0 && (
+        <ProspectsTable
+          leads={leads}
+          onLeadClick={handleLeadClick}
+          onChanged={() => void refetch()}
+          isAdmin={profile?.role === 'admin'}
+        />
+      )}
+
+      {!isLoading && !isError && pipelineView === 'pipeline' && leads.length === 0 && (
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-16 text-center">
           <p className="text-[16px] font-semibold text-[var(--color-text-heading)] mb-1">
             {hasActiveFilters ? 'No matching leads' : 'No leads yet'}
@@ -312,7 +412,7 @@ function LeadsPageContent() {
         </div>
       )}
 
-      {!isLoading && !isError && leads.length > 0 && view === 'kanban' && (
+      {!isLoading && !isError && pipelineView === 'pipeline' && leads.length > 0 && view === 'kanban' && (
         <LeadsKanban
           leads={leads}
           onLeadClick={handleLeadClick}
@@ -320,13 +420,38 @@ function LeadsPageContent() {
         />
       )}
 
-      {!isLoading && !isError && leads.length > 0 && view === 'list' && (
+      {!isLoading && !isError && pipelineView === 'pipeline' && leads.length > 0 && view === 'list' && (
+        <>
         <LeadsTable
           leads={leads}
           onLeadClick={handleLeadClick}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+            {total} leads
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={page * 50 >= total}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+        </>
       )}
 
       <LeadDrawer

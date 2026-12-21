@@ -1,7 +1,7 @@
 {
   "name": "forgex-crm",
   "version": "1.0.0",
-  "description": "Forgex Systems CRM \u2014 client relationship management platform",
+  "description": "Forgex Systems CRM — client relationship management platform",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -41,10 +41,12 @@
     "date-fns": "^4.4.0",
     "framer-motion": "^13.1.0",
     "html2pdf.js": "^0.14.0",
+    "libphonenumber-js": "^1.13.19",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.31.0",
     "next": "16.3.0",
     "nodemailer": "^9.0.5",
+    "papaparse": "^5.7.2",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-hook-form": "^7.85.0",
@@ -60,6 +62,7 @@
   "devDependencies": {
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.5.4",

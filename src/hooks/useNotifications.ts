@@ -15,9 +15,12 @@ const QUERY_KEY = {
   count: () => [...QUERY_KEY.all, 'count'] as const,
 }
 
-async function fetchNotifications(): Promise<Notification[]> {
+async function fetchNotifications(
+  limit = 30,
+  offset = 0,
+): Promise<Notification[]> {
   const res = await fetchClient<ApiData<Notification[]>>(
-    '/api/notifications?limit=50',
+    `/api/notifications?limit=${limit}&offset=${offset}`,
   )
   return res.data ?? []
 }
@@ -35,7 +38,7 @@ export function useNotifications() {
 
   const listQuery = useQuery({
     queryKey: QUERY_KEY.list(),
-    queryFn: fetchNotifications,
+    queryFn: () => fetchNotifications(200, 0),
     staleTime: 30_000,
     enabled: !!profile?.id,
   })

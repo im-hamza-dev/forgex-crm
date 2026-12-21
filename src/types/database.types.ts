@@ -360,6 +360,8 @@ export type Database = {
           snapshot_content_type: string | null
           snapshot_file_url: string | null
           snapshot_source_file_url: string | null
+          snapshot_storage_path: string | null
+          snapshot_source_storage_path: string | null
           snapshot_title: string | null
           viewed_at: string | null
         }
@@ -373,6 +375,8 @@ export type Database = {
           snapshot_content_type?: string | null
           snapshot_file_url?: string | null
           snapshot_source_file_url?: string | null
+          snapshot_storage_path?: string | null
+          snapshot_source_storage_path?: string | null
           snapshot_title?: string | null
           viewed_at?: string | null
         }
@@ -386,6 +390,8 @@ export type Database = {
           snapshot_content_type?: string | null
           snapshot_file_url?: string | null
           snapshot_source_file_url?: string | null
+          snapshot_storage_path?: string | null
+          snapshot_source_storage_path?: string | null
           snapshot_title?: string | null
           viewed_at?: string | null
         }
@@ -424,6 +430,7 @@ export type Database = {
           file_name: string | null
           file_size: number | null
           file_url: string | null
+          storage_path: string | null
           id: string
           mime_type: string | null
           tags: string[] | null
@@ -440,6 +447,7 @@ export type Database = {
           file_name?: string | null
           file_size?: number | null
           file_url?: string | null
+          storage_path?: string | null
           id?: string
           mime_type?: string | null
           tags?: string[] | null
@@ -456,6 +464,7 @@ export type Database = {
           file_name?: string | null
           file_size?: number | null
           file_url?: string | null
+          storage_path?: string | null
           id?: string
           mime_type?: string | null
           tags?: string[] | null
@@ -841,6 +850,7 @@ export type Database = {
           file_name: string
           file_size: number | null
           file_url: string
+          storage_path: string | null
           id: string
           lead_id: string
           mime_type: string | null
@@ -852,6 +862,7 @@ export type Database = {
           file_name: string
           file_size?: number | null
           file_url: string
+          storage_path?: string | null
           id?: string
           lead_id: string
           mime_type?: string | null
@@ -863,6 +874,7 @@ export type Database = {
           file_name?: string
           file_size?: number | null
           file_url?: string
+          storage_path?: string | null
           id?: string
           lead_id?: string
           mime_type?: string | null
@@ -943,10 +955,43 @@ export type Database = {
           assigned_to: string | null
           budget_range: string | null
           company: string | null
-          contact_name: string
+          contact_name: string | null
           converted_project_id: string | null
           created_at: string
-          created_by: string
+          created_by: string | null
+          outreach_status: string
+          enrichment_stage: string
+          outreach_score: number
+          score_breakdown: Json | null
+          score_updated_at: string | null
+          email_normalized: string | null
+          phone_e164: string | null
+          domain: string | null
+          instagram_handle: string | null
+          country: string | null
+          industry: string | null
+          company_size: string | null
+          job_title: string | null
+          created_via: string
+          import_batch_id: string | null
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
+          utm_term: string | null
+          utm_content: string | null
+          referrer: string | null
+          landing_page: string | null
+          consent_marketing: boolean | null
+          consent_at: string | null
+          consent_source: string | null
+          do_not_contact: boolean
+          do_not_contact_reason: string | null
+          last_touch_at: string | null
+          last_touch_channel: string | null
+          touch_count: number
+          channels_touched: string[]
+          next_touch_at: string | null
+          last_inbound_at: string | null
           description: string | null
           email: string | null
           id: string
@@ -962,15 +1007,38 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           tags: string[]
           updated_at: string
+          segment: string
+          sub_niche: string | null
+          source_signal: string | null
+          email_status: string
+          landing_page_type: string | null
+          landing_page_url: string | null
+          meta_ads_count: number | null
+          google_rating: number | null
+          google_reviews_count: number | null
+          city: string | null
+          funding_stage: string | null
+          ad_copy_sample: string | null
+          funding_date: string | null
+          accelerator: string | null
+          custom_line: string | null
+          custom_line_status: string
         }
         Insert: {
           assigned_to?: string | null
           budget_range?: string | null
           company?: string | null
-          contact_name: string
+          contact_name?: string | null
           converted_project_id?: string | null
           created_at?: string
-          created_by: string
+          created_by?: string | null
+          outreach_status?: string
+          created_via?: string
+          email_normalized?: string | null
+          job_title?: string | null
+          country?: string | null
+          industry?: string | null
+          domain?: string | null
           description?: string | null
           email?: string | null
           id?: string
@@ -991,10 +1059,18 @@ export type Database = {
           assigned_to?: string | null
           budget_range?: string | null
           company?: string | null
-          contact_name?: string
+          contact_name?: string | null
           converted_project_id?: string | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
+          outreach_status?: string
+          outreach_score?: number
+          do_not_contact?: boolean
+          do_not_contact_reason?: string | null
+          job_title?: string | null
+          country?: string | null
+          industry?: string | null
+          domain?: string | null
           description?: string | null
           email?: string | null
           id?: string
@@ -1121,6 +1197,7 @@ export type Database = {
           full_name: string | null
           id: string
           is_active: boolean
+          deactivated_at: string | null
           role: Database["public"]["Enums"]["team_role"]
           updated_at: string
         }
@@ -1131,6 +1208,7 @@ export type Database = {
           full_name?: string | null
           id: string
           is_active?: boolean
+          deactivated_at?: string | null
           role?: Database["public"]["Enums"]["team_role"]
           updated_at?: string
         }
@@ -1141,6 +1219,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_active?: boolean
+          deactivated_at?: string | null
           role?: Database["public"]["Enums"]["team_role"]
           updated_at?: string
         }
@@ -1152,6 +1231,7 @@ export type Database = {
           file_name: string
           file_size: number | null
           file_url: string
+          storage_path: string | null
           id: string
           is_client_visible: boolean
           mime_type: string | null
@@ -1163,6 +1243,7 @@ export type Database = {
           file_name: string
           file_size?: number | null
           file_url: string
+          storage_path?: string | null
           id?: string
           is_client_visible?: boolean
           mime_type?: string | null
@@ -1174,6 +1255,7 @@ export type Database = {
           file_name?: string
           file_size?: number | null
           file_url?: string
+          storage_path?: string | null
           id?: string
           is_client_visible?: boolean
           mime_type?: string | null
@@ -1753,6 +1835,18 @@ export type Database = {
         | "indiehacker"
         | "socials"
         | "twitter"
+        | "cal_booking"
+        | "csv_import"
+        | "cold_email"
+        | "google_maps"
+        | "meta_ad_library"
+        | "apollo"
+        | "accelerator"
+        | "funding_news"
+        | "product_hunt"
+        | "wellfound"
+        | "offer_doc"
+        | "blog_subscribe"
       lead_stage:
         | "new_lead"
         | "contacted"
@@ -1798,6 +1892,12 @@ export type Database = {
         | "client_doc_sent"
         | "team_member_joined"
         | "ticket_opened"
+        | "lead_inbound"
+        | "lead_replied"
+        | "booking_created"
+        | "booking_cancelled"
+        | "import_completed"
+        | "enrollment_assigned"
       payment_status: "pending" | "partial" | "paid" | "overdue"
       project_status:
         | "discovery"
@@ -1976,6 +2076,18 @@ export const Constants = {
         "indiehacker",
         "socials",
         "twitter",
+        "cal_booking",
+        "csv_import",
+        "cold_email",
+        "google_maps",
+        "meta_ad_library",
+        "apollo",
+        "accelerator",
+        "funding_news",
+        "product_hunt",
+        "wellfound",
+        "offer_doc",
+        "blog_subscribe",
       ],
       lead_stage: [
         "new_lead",
@@ -2024,6 +2136,12 @@ export const Constants = {
         "client_doc_sent",
         "team_member_joined",
         "ticket_opened",
+        "lead_inbound",
+        "lead_replied",
+        "booking_created",
+        "booking_cancelled",
+        "import_completed",
+        "enrollment_assigned",
       ],
       payment_status: ["pending", "partial", "paid", "overdue"],
       project_status: [

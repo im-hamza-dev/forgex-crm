@@ -13,6 +13,8 @@ export const ROUTES = {
   // CRM
   LEADS:            '/leads',
   LEAD:             (id: string) => `/leads/${id}`,
+  OUTREACH:         '/outreach',
+  CAMPAIGNS:        '/outreach/campaigns',
 
   // Projects
   PROJECTS:         '/projects',
