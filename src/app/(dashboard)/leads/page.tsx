@@ -66,6 +66,7 @@ function LeadsPageContent() {
   const [stageFilter, setStageFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [sourceFilter, setSourceFilter] = useState('')
   const [assigneeOptions, setAssigneeOptions] = useState<
     { value: string; label: string }[]
   >([
@@ -118,6 +119,7 @@ function LeadsPageContent() {
       stage: stageFilter || undefined,
       priority: priorityFilter || undefined,
       status: statusFilter || undefined,
+      source: sourceFilter || undefined,
       assigned_to: assignedToFilter || undefined,
     }),
     [
@@ -125,6 +127,7 @@ function LeadsPageContent() {
       stageFilter,
       priorityFilter,
       statusFilter,
+      sourceFilter,
       assignedToFilter,
     ],
   )
@@ -134,6 +137,7 @@ function LeadsPageContent() {
       stageFilter ||
       priorityFilter ||
       statusFilter ||
+      sourceFilter ||
       assignedToFilter,
   )
 
@@ -237,6 +241,8 @@ function LeadsPageContent() {
           onPriorityFilterChange={setPriorityFilter}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
+          sourceFilter={sourceFilter}
+          onSourceFilterChange={setSourceFilter}
           assignedToFilter={assignedToFilter}
           onAssignedToFilterChange={setAssignedToFilter}
           assigneeOptions={assigneeOptions}
@@ -292,6 +298,7 @@ function LeadsPageContent() {
                 setStageFilter('')
                 setPriorityFilter('')
                 setStatusFilter('')
+                setSourceFilter('')
                 setAssignedToFilter('')
               }}
             >

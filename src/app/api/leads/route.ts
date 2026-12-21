@@ -51,6 +51,7 @@ export async function GET(request: Request) {
       assigned_to: searchParams.get('assigned_to') ?? undefined,
       priority: searchParams.get('priority') ?? undefined,
       status: searchParams.get('status') ?? undefined,
+      source: searchParams.get('source') ?? undefined,
     }
     const data = await getLeads(filters)
     return ok(data)

@@ -47,6 +47,17 @@ export const LEAD_SOURCE_SCHEMA = z.union([
   z.enum(LEGACY_SOURCE_VALUES),
 ])
 
+/** Sources still stored on older leads after the channel remap. */
+const UNMAPPED_LEGACY_SOURCES = ['referral', 'cold_outreach', 'other'] as const
+
+export const LEAD_SOURCE_FILTER_OPTIONS: { value: string; label: string }[] = [
+  ...LEAD_SOURCES,
+  ...UNMAPPED_LEGACY_SOURCES.map((value) => ({
+    value,
+    label: LEGACY_SOURCE_LABELS[value],
+  })),
+]
+
 export function getSourceLabel(source: string): string {
   return (
     LEAD_SOURCES.find((s) => s.value === source)?.label ??

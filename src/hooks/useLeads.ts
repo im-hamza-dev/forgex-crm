@@ -29,6 +29,7 @@ function cleanParams(
   if (filters.assigned_to) params.assigned_to = filters.assigned_to
   if (filters.priority) params.priority = filters.priority
   if (filters.status) params.status = filters.status
+  if (filters.source) params.source = filters.source
   return Object.keys(params).length ? params : undefined
 }
 

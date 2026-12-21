@@ -62,4 +62,5 @@ export type LeadFilters = {
   assigned_to?: string
   priority?: string
   status?: string
+  source?: string
 }

@@ -147,6 +147,7 @@ export async function getLeads(filters: LeadFilters = {}): Promise<Lead[]> {
   if (filters.priority)
     query = query.eq('priority', filters.priority as LeadPriority)
   if (filters.status) query = query.eq('status', filters.status as LeadStatus)
+  if (filters.source) query = query.eq('source', filters.source as LeadSource)
   if (filters.assigned_to === 'unassigned') {
     query = query.is('assigned_to', null)
   } else if (filters.assigned_to) {

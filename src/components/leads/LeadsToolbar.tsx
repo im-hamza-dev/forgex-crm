@@ -1,6 +1,7 @@
 'use client'
 
 import { SegmentedControl } from '@/components/ui'
+import { LEAD_SOURCE_FILTER_OPTIONS } from '@/constants/lead-sources'
 import { LEAD_STAGES } from '@/constants/lead-stages'
 import { cn } from '@/lib/utils'
 
@@ -17,6 +18,8 @@ interface LeadsToolbarProps {
   onPriorityFilterChange?: (value: string) => void
   statusFilter?: string
   onStatusFilterChange?: (value: string) => void
+  sourceFilter?: string
+  onSourceFilterChange?: (value: string) => void
   assignedToFilter?: string
   onAssignedToFilterChange?: (value: string) => void
   assigneeOptions?: { value: string; label: string }[]
@@ -34,6 +37,8 @@ export function LeadsToolbar({
   onPriorityFilterChange,
   statusFilter = '',
   onStatusFilterChange,
+  sourceFilter = '',
+  onSourceFilterChange,
   assignedToFilter = '',
   onAssignedToFilterChange,
   assigneeOptions,
@@ -109,6 +114,24 @@ export function LeadsToolbar({
         <option value="won">Won</option>
         <option value="lost">Lost</option>
         <option value="archived">Archived</option>
+      </select>
+
+      <select
+        value={sourceFilter}
+        onChange={(e) => onSourceFilterChange?.(e.target.value)}
+        className={cn(
+          'h-[34px] px-2.5 rounded-lg text-[12px]',
+          'border border-[var(--color-border)] outline-none',
+          'bg-[var(--color-surface)] text-[var(--color-text-body)]',
+        )}
+        aria-label="Filter by source"
+      >
+        <option value="">All sources</option>
+        {LEAD_SOURCE_FILTER_OPTIONS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
       </select>
 
       {assigneeOptions && onAssignedToFilterChange && (
