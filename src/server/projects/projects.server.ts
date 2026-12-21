@@ -413,12 +413,19 @@ export async function createProjectFile(
   data: {
     file_name: string
     file_url: string
+    storage_path: string
     file_size?: number
     mime_type?: string | null
     is_client_visible?: boolean
   },
 ): Promise<ProjectFile> {
   const session = await requireRole(['admin', 'manager'])
+  const { assertUploadMeta } = await import('@/lib/storage/paths')
+  try {
+    assertUploadMeta({ file_size: data.file_size, mime_type: data.mime_type })
+  } catch (err) {
+    throw new ValidationError(err instanceof Error ? err.message : 'Invalid file')
+  }
   const supabase = await createClient()
   const { data: file, error } = await supabase
     .from('project_files')
@@ -426,7 +433,8 @@ export async function createProjectFile(
       project_id: projectId,
       uploaded_by: session.user.id,
       file_name: data.file_name,
-      file_url: data.file_url,
+      file_url: data.storage_path,
+      storage_path: data.storage_path,
       file_size: data.file_size ?? null,
       mime_type: data.mime_type ?? null,
       is_client_visible: data.is_client_visible ?? false,

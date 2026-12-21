@@ -120,6 +120,7 @@ export function NewTaskModal({
       .from('profiles')
       .select('id, full_name')
       .eq('is_active', true)
+      .neq('role', 'client')
       .then(({ data }) => {
         setTeamOptions([
           { value: '', label: 'Unassigned' },

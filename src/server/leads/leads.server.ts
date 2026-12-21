@@ -23,13 +23,23 @@ import type {
   LeadUpdate,
 } from '@/types/leads'
 import type { ServerSupabase } from '@/server/shared/require-session'
+import { HIDDEN_OUTREACH_STATUSES } from '@/constants/outreach'
+import type { LeadContact, PaginatedLeads } from '@/types/leads'
 
 const LEAD_SELECT = `
   id, contact_name, company, email, phone, linkedin_url, description,
   source, service_interest, budget_range, tags, stage, status,
   priority, lead_score, assigned_to, created_by,
   last_contacted_at, next_follow_up, converted_project_id,
-  created_at, updated_at
+  created_at, updated_at,
+  outreach_status, enrichment_stage, outreach_score, score_breakdown,
+  email_normalized, phone_e164, domain, instagram_handle, country, industry,
+  company_size, job_title, created_via, import_batch_id,
+  utm_source, utm_medium, utm_campaign, utm_term, utm_content, referrer, landing_page,
+  consent_marketing, consent_at, consent_source, do_not_contact, do_not_contact_reason,
+  last_touch_at, last_touch_channel, touch_count, channels_touched, next_touch_at, last_inbound_at,
+  segment, sub_niche, source_signal, email_status, landing_page_type, landing_page_url,
+  meta_ads_count, google_rating, google_reviews_count, city, funding_stage
 `
 
 const NOTE_SELECT = `
@@ -38,7 +48,7 @@ const NOTE_SELECT = `
 `
 
 const ATTACHMENT_SELECT = `
-  id, lead_id, note_id, uploaded_by, file_url, file_name,
+  id, lead_id, note_id, uploaded_by, file_url, storage_path, file_name,
   file_size, mime_type, created_at,
   uploader:profiles!lead_attachments_uploaded_by_fkey(full_name, avatar_url)
 `
@@ -128,22 +138,113 @@ function actorNameFromSession(session: {
   return session.profile?.full_name ?? session.user.email ?? 'Unknown'
 }
 
-export async function getLeads(filters: LeadFilters = {}): Promise<Lead[]> {
+type LeadScopeQuery = {
+  or: (filters: string) => LeadScopeQuery
+  not: (column: string, operator: string, value: string) => LeadScopeQuery
+}
+
+function applyLeadScope<T>(
+  query: T,
+  session: { role: string; user: { id: string } },
+  view: 'pipeline' | 'prospects',
+): T {
+  let next = query as unknown as LeadScopeQuery
+  if (session.role === 'member') {
+    next = next.or(
+      `assigned_to.eq.${session.user.id},created_by.eq.${session.user.id}`,
+    )
+  }
+  if (view === 'pipeline' || session.role === 'member') {
+    next = next.not(
+      'outreach_status',
+      'in',
+      `(${HIDDEN_OUTREACH_STATUSES.join(',')})`,
+    )
+  } else {
+    next = next.or('outreach_status.eq.raw,outreach_status.eq.enriched')
+  }
+  return next as T
+}
+
+export async function getLeads(
+  filters: LeadFilters = {},
+): Promise<PaginatedLeads> {
   const session = await requireSession()
+  const view = filters.view ?? 'pipeline'
+  if (view === 'prospects' && session.role === 'member') {
+    throw new ForbiddenError('Prospects are limited to admin and manager')
+  }
+
+  const page = Math.max(1, filters.page ?? 1)
+  const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 50))
+  const from = (page - 1) * pageSize
+  const to = from + pageSize - 1
   const supabase = await createClient()
 
   let query = supabase
     .from('leads')
-    .select(LEAD_SELECT)
-    .order('updated_at', { ascending: false })
+    .select(LEAD_SELECT, { count: 'exact' })
 
-  if (session.role === 'member') {
-    query = query.or(
-      `assigned_to.eq.${session.user.id},created_by.eq.${session.user.id}`,
-    )
-  }
+  query = applyLeadScope(query, session, view)
 
   if (filters.stage) query = query.eq('stage', filters.stage as LeadStage)
+  if (filters.priority)
+    query = query.eq('priority', filters.priority as LeadPriority)
+  if (filters.status) query = query.eq('status', filters.status as LeadStatus)
+  if (filters.assigned_to === 'unassigned') {
+    query = query.is('assigned_to', null)
+  } else if (filters.assigned_to) {
+    query = query.eq('assigned_to', filters.assigned_to)
+  }
+  if (filters.outreachStatus) {
+    query = query.eq('outreach_status', filters.outreachStatus)
+  }
+  if (filters.minScore != null) {
+    query = query.gte('outreach_score', filters.minScore)
+  }
+  if (filters.maxScore != null) {
+    query = query.lte('outreach_score', filters.maxScore)
+  }
+  if (filters.batch) query = query.eq('import_batch_id', filters.batch)
+  if (filters.country) query = query.eq('country', filters.country)
+  if (filters.source) query = query.eq('source', filters.source as LeadSource)
+  if (filters.search) {
+    const q = filters.search.trim()
+    if (q) {
+      query = query.or(
+        `contact_name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%,domain.ilike.%${q}%`,
+      )
+    }
+  }
+
+  const sort = filters.sort ?? 'updated_at'
+  if (sort === 'outreach_score') {
+    query = query.order('outreach_score', { ascending: false })
+  } else if (sort === 'created_at') {
+    query = query.order('created_at', { ascending: false })
+  } else if (sort === 'last_touch_at') {
+    query = query.order('last_touch_at', { ascending: false, nullsFirst: false })
+  } else {
+    query = query.order('updated_at', { ascending: false })
+  }
+
+  const { data, error, count } = await query.range(from, to)
+  if (error) throw new SupabaseError(error.message)
+  return {
+    data: await enrichLeadsWithProfiles((data ?? []) as Lead[]),
+    total: count ?? 0,
+    page,
+    pageSize,
+  }
+}
+
+export async function getLeadStageCounts(
+  filters: LeadFilters = {},
+): Promise<Record<string, number>> {
+  const session = await requireSession()
+  const supabase = await createClient()
+  let query = supabase.from('leads').select('stage')
+  query = applyLeadScope(query, session, 'pipeline')
   if (filters.priority)
     query = query.eq('priority', filters.priority as LeadPriority)
   if (filters.status) query = query.eq('status', filters.status as LeadStatus)
@@ -157,14 +258,17 @@ export async function getLeads(filters: LeadFilters = {}): Promise<Lead[]> {
     const q = filters.search.trim()
     if (q) {
       query = query.or(
-        `contact_name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%,description.ilike.%${q}%`,
+        `contact_name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%,domain.ilike.%${q}%`,
       )
     }
   }
-
   const { data, error } = await query
   if (error) throw new SupabaseError(error.message)
-  return enrichLeadsWithProfiles((data ?? []) as Lead[])
+  const counts: Record<string, number> = {}
+  for (const row of data ?? []) {
+    counts[row.stage] = (counts[row.stage] ?? 0) + 1
+  }
+  return counts
 }
 
 export async function getLead(id: string): Promise<Lead> {
@@ -200,6 +304,10 @@ export async function createLead(input: {
   last_contacted_at?: string | null
   next_follow_up?: string | null
   description?: string | null
+  job_title?: string | null
+  country?: string | null
+  industry?: string | null
+  domain?: string | null
 }): Promise<Lead> {
   const session = await requireSession()
   const supabase = await createClient()
@@ -223,6 +331,13 @@ export async function createLead(input: {
     lead_score: input.lead_score ?? null,
     assigned_to: assignedTo,
     created_by: session.user.id,
+    created_via: 'manual',
+    outreach_status: 'qualified',
+    email_normalized: input.email ? input.email.trim().toLowerCase() : null,
+    job_title: input.job_title || null,
+    country: input.country || null,
+    industry: input.industry || null,
+    domain: input.domain || null,
     last_contacted_at: input.last_contacted_at || null,
     next_follow_up: input.next_follow_up || null,
     description: input.description?.trim() || null,
@@ -237,6 +352,8 @@ export async function createLead(input: {
   if (error) throw new SupabaseError(error.message)
 
   const lead = await enrichLeadWithProfiles(data as Lead)
+  const { rescoreLead } = await import('@/server/scoring/scoring.server')
+  await rescoreLead(lead.id)
   await logActivity(
     supabase,
     lead.id,
@@ -275,6 +392,28 @@ export async function updateLead(
   if (error) throw new SupabaseError(error.message)
 
   const lead = await enrichLeadWithProfiles(updated as Lead)
+  const scoreFields = [
+    'job_title',
+    'industry',
+    'country',
+    'email',
+    'phone',
+    'source',
+    'segment',
+    'meta_ads_active',
+    'meta_ads_count',
+    'landing_page_url',
+    'landing_page_type',
+    'google_rating',
+    'google_reviews_count',
+    'funding_stage',
+    'funding_date',
+    'email_status',
+  ]
+  if (scoreFields.some((field) => field in data)) {
+    const { rescoreLead } = await import('@/server/scoring/scoring.server')
+    await rescoreLead(id)
+  }
   await logActivity(
     supabase,
     id,
@@ -500,6 +639,7 @@ export async function createLeadAttachment(
   data: {
     file_name: string
     file_url: string
+    storage_path: string
     file_size: number
     mime_type?: string | null
     note_id?: string | null
@@ -507,6 +647,12 @@ export async function createLeadAttachment(
 ): Promise<LeadAttachment> {
   const session = await requireSession()
   await getLead(leadId)
+  const { assertUploadMeta } = await import('@/lib/storage/paths')
+  try {
+    assertUploadMeta({ file_size: data.file_size, mime_type: data.mime_type })
+  } catch (err) {
+    throw new ValidationError(err instanceof Error ? err.message : 'Invalid file')
+  }
 
   const supabase = await createClient()
   const { data: row, error } = await supabase
@@ -515,7 +661,8 @@ export async function createLeadAttachment(
       lead_id: leadId,
       uploaded_by: session.user.id,
       file_name: data.file_name,
-      file_url: data.file_url,
+      file_url: data.storage_path,
+      storage_path: data.storage_path,
       file_size: data.file_size,
       mime_type: data.mime_type ?? null,
       note_id: data.note_id ?? null,
@@ -598,4 +745,156 @@ export async function getLeadActivity(leadId: string): Promise<LeadActivity[]> {
         ? (row.metadata as Record<string, unknown>)
         : {},
   }))
+}
+
+export async function getLeadContacts(leadId: string): Promise<LeadContact[]> {
+  await getLead(leadId)
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('lead_contacts' as never)
+    .select('*')
+    .eq('lead_id', leadId)
+    .order('is_primary', { ascending: false })
+  if (error) throw new SupabaseError(error.message)
+  return (data ?? []) as unknown as LeadContact[]
+}
+
+export async function createLeadContact(
+  leadId: string,
+  input: {
+    name?: string | null
+    job_title?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    linkedin_url?: string | null
+    is_primary?: boolean
+  },
+): Promise<LeadContact> {
+  const session = await requireSession()
+  await getLead(leadId)
+  const supabase = await createClient()
+  const emailNormalized = input.email?.trim().toLowerCase() || null
+  const { data, error } = await supabase
+    .from('lead_contacts' as never)
+    .insert({
+      lead_id: leadId,
+      name: input.name ?? null,
+      job_title: input.job_title ?? null,
+      email: input.email ?? null,
+      email_normalized: emailNormalized,
+      phone_e164: input.phone_e164 ?? null,
+      linkedin_url: input.linkedin_url ?? null,
+      is_primary: input.is_primary ?? false,
+    } as never)
+    .select()
+    .single()
+  if (error) throw new SupabaseError(error.message)
+  await logActivity(
+    supabase,
+    leadId,
+    session.user.id,
+    actorNameFromSession(session),
+    'contact_added',
+    { contact_id: (data as { id: string }).id },
+  )
+  return data as unknown as LeadContact
+}
+
+export async function updateLeadContact(
+  leadId: string,
+  contactId: string,
+  input: Partial<{
+    name: string | null
+    job_title: string | null
+    email: string | null
+    phone_e164: string | null
+    linkedin_url: string | null
+    is_primary: boolean
+    do_not_contact: boolean
+  }>,
+): Promise<LeadContact> {
+  await getLead(leadId)
+  const supabase = await createClient()
+  const payload: Record<string, unknown> = { ...input }
+  if (input.email !== undefined) {
+    payload.email_normalized = input.email?.trim().toLowerCase() || null
+  }
+  const { data, error } = await supabase
+    .from('lead_contacts' as never)
+    .update(payload as never)
+    .eq('id', contactId)
+    .eq('lead_id', leadId)
+    .select()
+    .single()
+  if (error) throw new SupabaseError(error.message)
+  return data as unknown as LeadContact
+}
+
+export async function deleteLeadContact(
+  leadId: string,
+  contactId: string,
+): Promise<void> {
+  await requireRole(['admin', 'manager'])
+  await getLead(leadId)
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('lead_contacts' as never)
+    .delete()
+    .eq('id', contactId)
+    .eq('lead_id', leadId)
+  if (error) throw new SupabaseError(error.message)
+}
+
+export async function setLeadDnc(
+  leadId: string,
+  enabled: boolean,
+  reason?: string | null,
+): Promise<Lead> {
+  await requireRole(['admin', 'manager'])
+  const session = await requireSession()
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('leads')
+    .update({
+      do_not_contact: enabled,
+      do_not_contact_reason: enabled ? (reason ?? null) : null,
+      outreach_status: enabled ? 'do_not_contact' : 'qualified',
+    })
+    .eq('id', leadId)
+    .select(LEAD_SELECT)
+    .single()
+  if (error) throw new SupabaseError(error.message)
+  await logActivity(
+    supabase,
+    leadId,
+    session.user.id,
+    actorNameFromSession(session),
+    'dnc_set',
+    { enabled, reason: reason ?? null },
+  )
+  if (enabled) {
+    const { addSuppression } = await import('@/server/suppression/check')
+    const lead = data as Lead
+    if (lead.email) {
+      await addSuppression({
+        type: 'email',
+        value: lead.email,
+        reason: 'do_not_contact',
+        source: 'dnc',
+        leadId,
+        addedBy: session.user.id,
+      })
+    }
+    if (lead.domain) {
+      await addSuppression({
+        type: 'domain',
+        value: lead.domain,
+        reason: 'do_not_contact',
+        source: 'dnc',
+        leadId,
+        addedBy: session.user.id,
+      })
+    }
+  }
+  return enrichLeadWithProfiles(data as Lead)
 }

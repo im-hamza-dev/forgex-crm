@@ -24,12 +24,39 @@ export const LEAD_SOURCES: { value: LeadSourceValue; label: string }[] = [
   { value: 'twitter', label: 'Twitter' },
 ]
 
+export const LEAD_SOURCE_ENGINE_LABELS: Record<string, string> = {
+  cal_booking: 'Cal booking',
+  csv_import: 'CSV import',
+  cold_email: 'Cold email',
+  google_maps: 'Google Maps',
+  meta_ad_library: 'Meta Ad Library',
+  apollo: 'Apollo',
+  accelerator: 'Accelerator',
+  funding_news: 'Funding news',
+  product_hunt: 'Product Hunt',
+  wellfound: 'Wellfound',
+  offer_doc: 'Offer doc',
+  blog_subscribe: 'Blog subscribe',
+}
+
 const LEGACY_SOURCE_VALUES = [
   'website_form',
   'referral',
   'cold_outreach',
   'social',
   'other',
+  'cal_booking',
+  'csv_import',
+  'cold_email',
+  'google_maps',
+  'meta_ad_library',
+  'apollo',
+  'accelerator',
+  'funding_news',
+  'product_hunt',
+  'wellfound',
+  'offer_doc',
+  'blog_subscribe',
 ] as const
 
 const LEGACY_SOURCE_LABELS: Record<string, string> = {
@@ -61,6 +88,7 @@ export const LEAD_SOURCE_FILTER_OPTIONS: { value: string; label: string }[] = [
 export function getSourceLabel(source: string): string {
   return (
     LEAD_SOURCES.find((s) => s.value === source)?.label ??
+    LEAD_SOURCE_ENGINE_LABELS[source] ??
     LEGACY_SOURCE_LABELS[source] ??
     source
   )

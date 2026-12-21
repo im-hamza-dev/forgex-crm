@@ -55,6 +55,12 @@ export const NOTIFICATION_CONFIG: Record<NotificationType, NotificationConfig> =
     client_doc_sent: { icon: Send, color: '#9c6644' },
     client_invited: { icon: Users, color: '#4A1D6B' },
     team_member_joined: { icon: Users, color: '#4A1D6B' },
+    lead_inbound: { icon: UserPlus, color: '#1A3D6B' },
+    lead_replied: { icon: MessageSquare, color: '#1A3D6B' },
+    booking_created: { icon: CalendarDays, color: '#2D6A2D' },
+    booking_cancelled: { icon: CalendarDays, color: '#DC2626' },
+    import_completed: { icon: FileText, color: '#1A3D6B' },
+    enrollment_assigned: { icon: Send, color: '#1A3D6B' },
   }
 
 export type NotificationFilter =

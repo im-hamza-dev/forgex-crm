@@ -29,7 +29,7 @@ export async function PATCH(
       user_id: parsed.data.assigned_to,
       type: 'lead_assigned',
       title: 'Lead assigned to you',
-      body: `You have been assigned a lead: ${data.contact_name}`,
+      body: `You have been assigned a lead: ${data.contact_name ?? 'Lead'}`,
       reference_type: 'lead',
       reference_id: id,
       actor_name: undefined,

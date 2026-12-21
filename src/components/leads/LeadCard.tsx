@@ -201,7 +201,7 @@ export function LeadCard({
     >
       <div className="flex items-start justify-between gap-2 mb-1 min-w-0">
         <TruncatedText
-          text={lead.contact_name}
+          text={lead.contact_name ?? lead.company ?? 'Unknown'}
           className="flex-1 text-[14px] font-semibold leading-snug text-[var(--color-text-heading)]"
         />
         <span

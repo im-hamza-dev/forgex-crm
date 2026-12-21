@@ -28,6 +28,7 @@ import {
   Redo,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { sanitizeDocInsert } from '@/lib/docs/sanitize'
 
 interface RichDocEditorProps {
   content: Record<string, unknown> | null
@@ -189,16 +190,24 @@ export const RichDocEditor = forwardRef<RichDocEditorHandle, RichDocEditorProps>
         insertMarkdown: (md: string) => {
           const ta = textareaRef.current
           if (!ta) return
-          ta.value = md
-          handleChange(md)
+          try {
+            const clean = sanitizeDocInsert(md)
+            ta.value = clean
+            handleChange(clean)
+          } catch {
+            // Caller shows a friendly toast; never surface a raw parse error.
+          }
         },
         insertContent: (c: Record<string, unknown>) => {
-          const md = docToMarkdown(c)
-          if (md === '__LEGACY_TIPTAP__') return
           const ta = textareaRef.current
           if (!ta) return
-          ta.value = md
-          handleChange(md)
+          try {
+            const clean = sanitizeDocInsert(c)
+            ta.value = clean
+            handleChange(clean)
+          } catch {
+            // Caller shows a friendly toast; never surface a raw parse error.
+          }
         },
         getContent: () => markdownToDoc(getValue()),
       }),

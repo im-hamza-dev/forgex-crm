@@ -12,6 +12,7 @@ import type { Lead } from '@/types/leads'
 import { LeadDrawerOverview } from './LeadDrawerOverview'
 import { LeadDrawerConversation } from './LeadDrawerConversation'
 import { LeadDrawerAttachments } from './LeadDrawerAttachments'
+import { LeadDrawerOutreach } from './LeadDrawerOutreach'
 
 const PRIORITY_COLORS: Record<string, string> = {
   hot: 'var(--color-danger)',
@@ -38,6 +39,7 @@ interface LeadDrawerProps {
 const DRAWER_TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'conversation', label: 'Conversation' },
+  { id: 'outreach', label: 'Outreach' },
   { id: 'attachments', label: 'Attachments' },
 ]
 
@@ -68,7 +70,7 @@ export function LeadDrawer({
     }
     const params = new URLSearchParams()
     params.set('lead_id', lead.id)
-    params.set('name', lead.company ?? lead.contact_name)
+    params.set('name', lead.company ?? lead.contact_name ?? 'Lead')
     if (lead.service_interest) params.set('service_type', lead.service_interest)
     if (lead.budget_range) params.set('budget', lead.budget_range)
     router.push(`/projects/new?${params.toString()}`)
@@ -194,6 +196,7 @@ export function LeadDrawer({
           {activeTab === 'conversation' && (
             <LeadDrawerConversation lead={lead} />
           )}
+          {activeTab === 'outreach' && <LeadDrawerOutreach lead={lead} />}
           {activeTab === 'attachments' && (
             <LeadDrawerAttachments lead={lead} />
           )}

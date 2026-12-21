@@ -11,6 +11,7 @@ export type CalendarEntryType =
   | 'deadline'
   | 'followup'
   | 'task'
+  | 'booking'
   | 'other'
 
 export interface CalendarEntry {
@@ -72,5 +73,6 @@ export const ENTRY_TYPE_CONFIG: Record<
   deadline: { label: 'Deadline', bg: '#FDF0F0', text: '#8B1A1A', dot: '#8B1A1A' },
   followup: { label: 'Follow-up', bg: '#FEF7E6', text: '#8B5E00', dot: '#8B5E00' },
   task: { label: 'Task', bg: '#EEEDFE', text: '#534AB7', dot: '#534AB7' },
+  booking: { label: 'Booking', bg: '#E6F1FB', text: '#185FA5', dot: '#185FA5' },
   other: { label: 'Other', bg: '#F1EFE8', text: '#5F5E5A', dot: '#5F5E5A' },
 }

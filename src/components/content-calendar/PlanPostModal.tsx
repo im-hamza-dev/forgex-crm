@@ -173,7 +173,7 @@ export function PlanPostModal({
       reset({
         title: entry.title,
         planned_date: entry.planned_date,
-        entry_type: entry.entry_type,
+        entry_type: entry.entry_type === 'booking' ? 'meeting' : entry.entry_type,
         status: entry.status,
         notes: entry.notes ?? entry.description ?? '',
         is_all_day: entry.is_all_day,
@@ -402,7 +402,7 @@ export function PlanPostModal({
                       type="button"
                       disabled={readOnly}
                       onClick={() => {
-                        setValue('entry_type', type)
+                        if (type !== 'booking') setValue('entry_type', type)
                         setValue('color', config.dot)
                       }}
                       className={cn(

@@ -7,7 +7,8 @@ import { createNotificationForMany } from '@/server/notifications/notifications.
 const schema = z.object({
   email: z.string().email(),
   full_name: z.string().min(2),
-  role: z.enum(['manager', 'member']),
+  role: z.enum(['admin', 'manager', 'member']),
+  confirm_admin: z.boolean().optional(),
 })
 
 export async function POST(request: Request) {
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) {
       return badRequest(parsed.error.issues[0]?.message ?? 'Invalid input')
+    }
+    if (parsed.data.role === 'admin' && !parsed.data.confirm_admin) {
+      return badRequest('Confirm that you want to invite an admin')
     }
     const result = await inviteTeamMember(parsed.data)
     const { createServiceClient } = await import('@/lib/supabase/service')

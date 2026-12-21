@@ -10,8 +10,9 @@ import { createServiceClient } from '@/lib/supabase/service'
 
 const createSchema = z.object({
   file_name: z.string().min(1),
-  file_url: z.string().url(),
-  file_size: z.number().int().nonnegative().optional(),
+  file_url: z.string().min(1).optional(),
+  storage_path: z.string().min(1),
+  file_size: z.number().int().nonnegative().max(25 * 1024 * 1024).optional(),
   mime_type: z.string().nullable().optional(),
   is_client_visible: z.boolean().optional(),
 })
@@ -41,7 +42,10 @@ export async function POST(
       return badRequest(parsed.error.issues[0]?.message ?? 'Invalid input')
     }
 
-    const data = await createProjectFile(id, parsed.data)
+    const data = await createProjectFile(id, {
+      ...parsed.data,
+      file_url: parsed.data.storage_path,
+    })
 
     if (parsed.data.is_client_visible) {
       const service = createServiceClient()

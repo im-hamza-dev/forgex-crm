@@ -321,7 +321,8 @@ export function useCreateProjectFile() {
     }: {
       projectId: string
       file_name: string
-      file_url: string
+      file_url?: string
+      storage_path: string
       file_size?: number
       mime_type?: string | null
       is_client_visible?: boolean

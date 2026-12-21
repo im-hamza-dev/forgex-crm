@@ -55,6 +55,7 @@ export default function TeamPage() {
     deactivate,
     reactivate,
     cancelInvite,
+    resendInvite,
     revokeClient: revokeClientAction,
     reinstateClient: reinstateClientAction,
   } = useTeamActions()
@@ -63,7 +64,11 @@ export default function TeamPage() {
   const [inviteLoading, setInviteLoading] = useState(false)
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteName, setInviteName] = useState('')
-  const [inviteRole, setInviteRole] = useState<'manager' | 'member'>('member')
+  const [inviteRole, setInviteRole] = useState<'admin' | 'manager' | 'member'>(
+    'member',
+  )
+  const [confirmAdminInvite, setConfirmAdminInvite] = useState(false)
+  const [reassignTo, setReassignTo] = useState('')
 
   const [editMember, setEditMember] = useState<TeamMember | null>(null)
   const [editRole, setEditRole] = useState<'manager' | 'member'>('member')
@@ -79,10 +84,15 @@ export default function TeamPage() {
     setInviteEmail('')
     setInviteName('')
     setInviteRole('member')
+    setConfirmAdminInvite(false)
   }
 
   const handleInvite = async () => {
     if (!inviteEmail || !inviteName) return
+    if (inviteRole === 'admin' && !confirmAdminInvite) {
+      toast.error('Confirm that you want to invite an admin')
+      return
+    }
     setInviteLoading(true)
     try {
       const res = await fetch(ROUTES.API.TEAM_INVITE, {
@@ -92,6 +102,7 @@ export default function TeamPage() {
           email: inviteEmail,
           full_name: inviteName,
           role: inviteRole,
+          confirm_admin: inviteRole === 'admin' ? confirmAdminInvite : undefined,
         }),
       })
       if (!res.ok) {
@@ -126,7 +137,14 @@ export default function TeamPage() {
   const handleDeactivate = async () => {
     if (!confirmDeactivate) return
     try {
-      await deactivate.mutateAsync(confirmDeactivate.id)
+      if (!reassignTo) {
+        toast.error('Choose who should receive their open leads and tasks')
+        return
+      }
+      await deactivate.mutateAsync({
+        id: confirmDeactivate.id,
+        reassignTo,
+      })
       toast.success(`${confirmDeactivate.full_name ?? 'Member'} deactivated`)
       setConfirmDeactivate(null)
     } catch (err) {
@@ -208,14 +226,14 @@ export default function TeamPage() {
           >
             <thead>
               <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                {['Member', 'Email', 'Role', 'Status', ''].map((col, i) => (
+                {['Member', 'Email', 'Role', 'Status', 'Open leads', 'Open tasks', 'Last sign-in', ''].map((col, i) => (
                   <th
                     key={i}
                     className={cn(
                       'py-3 text-[11px] font-semibold uppercase tracking-[0.06em]',
                       i === 0
                         ? 'text-left pl-5'
-                        : i === 4
+                        : i === 7
                           ? 'text-right pr-5 w-[80px]'
                           : 'text-left',
                     )}
@@ -230,7 +248,7 @@ export default function TeamPage() {
               {activeMembers.map((member, i) => {
                 const badge = ROLE_BADGE[member.role]
                 const isSelf = member.id === profile?.id
-                const canEdit = isAdmin && !isSelf && member.role !== 'admin'
+                const canEdit = isAdmin && !isSelf
 
                 return (
                   <tr
@@ -297,6 +315,17 @@ export default function TeamPage() {
                         </span>
                       </span>
                     </td>
+                    <td className="py-4 pr-4 text-[13px]" style={{ color: 'var(--color-text-body)' }}>
+                      {member.open_leads}
+                    </td>
+                    <td className="py-4 pr-4 text-[13px]" style={{ color: 'var(--color-text-body)' }}>
+                      {member.open_tasks}
+                    </td>
+                    <td className="py-4 pr-4 text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
+                      {member.last_sign_in_at
+                        ? new Date(member.last_sign_in_at).toLocaleDateString()
+                        : '—'}
+                    </td>
                     <td className="py-4 pr-5 text-right">
                       {canEdit && (
                         <div className="relative inline-block">
@@ -339,6 +368,7 @@ export default function TeamPage() {
                                 type="button"
                                 onClick={() => {
                                   setConfirmDeactivate(member)
+                                  setReassignTo(profile?.id ?? '')
                                   setOpenMenuId(null)
                                 }}
                                 className="flex items-center gap-2 w-full px-3 py-2 text-[13px] hover:bg-[var(--color-danger-bg)] transition-colors"
@@ -427,6 +457,23 @@ export default function TeamPage() {
                     Awaiting acceptance
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void resendInvite.mutateAsync(invite.id).then(
+                      () => toast.success(`Invite resent to ${invite.email}`),
+                      (err: unknown) =>
+                        toast.error(
+                          err instanceof Error ? err.message : 'Failed to resend invite',
+                        ),
+                    )
+                  }}
+                  disabled={resendInvite.isPending}
+                  className="flex items-center gap-1.5 text-[12px] font-medium hover:opacity-70 transition-opacity disabled:opacity-40 shrink-0"
+                  style={{ color: 'var(--color-accent)' }}
+                >
+                  Resend
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleCancelInvite(invite)}
@@ -825,8 +872,20 @@ export default function TeamPage() {
                       {opt.label}
                     </option>
                   ))}
+                  <option value="admin">Admin</option>
                 </select>
               </div>
+              {inviteRole === 'admin' && (
+                <label className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--color-text-body)' }}>
+                  <input
+                    type="checkbox"
+                    checked={confirmAdminInvite}
+                    onChange={(e) => setConfirmAdminInvite(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  I confirm this person should be invited as an admin.
+                </label>
+              )}
             </div>
             <div
               className="flex items-center justify-between px-6 py-4 border-t"
@@ -979,6 +1038,29 @@ export default function TeamPage() {
               </span>{' '}
               will lose access immediately. You can reactivate them later.
             </p>
+            <label className="text-[12px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>
+              Reassign their open leads and tasks to
+            </label>
+            <select
+              value={reassignTo}
+              onChange={(e) => setReassignTo(e.target.value)}
+              className="w-full h-[40px] px-3 rounded-lg text-[13px] border"
+              style={{
+                borderColor: 'var(--color-border)',
+                background: 'var(--color-surface)',
+                color: 'var(--color-text-body)',
+              }}
+            >
+              <option value="">Select a member</option>
+              {activeMembers
+                .filter((m) => m.id !== confirmDeactivate.id)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.full_name ?? m.email}
+                    {m.id === profile?.id ? ' (you)' : ''}
+                  </option>
+                ))}
+            </select>
             <div className="flex gap-3 justify-end">
               <Button
                 variant="ghost"

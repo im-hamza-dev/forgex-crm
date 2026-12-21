@@ -202,10 +202,23 @@ export async function dismissAll(): Promise<void> {
   if (error) throw new SupabaseError(error.message)
 }
 
+async function isActiveRecipient(userId: string): Promise<boolean> {
+  const service = createServiceClient()
+  const { data: profile } = await service
+    .from('profiles')
+    .select('is_active, role')
+    .eq('id', userId)
+    .maybeSingle()
+  if (!profile) return true
+  if (profile.role === 'client') return true
+  return profile.is_active !== false
+}
+
 export async function createNotification(
   input: CreateNotificationInput,
 ): Promise<void> {
   if (input.actor_id && input.actor_id === input.user_id) return
+  if (!(await isActiveRecipient(input.user_id))) return
 
   const service = createServiceClient()
 
@@ -231,9 +244,14 @@ export async function createNotificationForMany(
 ): Promise<void> {
   if (userIds.length === 0) return
 
-  const recipients = input.actor_id
-    ? userIds.filter((id) => id !== input.actor_id)
-    : userIds
+  const unique = [...new Set(userIds)]
+  const withoutActor = input.actor_id
+    ? unique.filter((id) => id !== input.actor_id)
+    : unique
+  const recipients: string[] = []
+  for (const id of withoutActor) {
+    if (await isActiveRecipient(id)) recipients.push(id)
+  }
 
   if (recipients.length === 0) return
 
@@ -261,4 +279,115 @@ export async function createNotificationForMany(
       )
     })
   }
+}
+
+export async function notify(input: {
+  userIds: string[]
+  type: NotificationType
+  title: string
+  body?: string
+  referenceType?: NotificationReferenceType
+  referenceId?: string
+  actorId?: string
+  actorName?: string
+}): Promise<void> {
+  try {
+    await createNotificationForMany(input.userIds, {
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      reference_type: input.referenceType,
+      reference_id: input.referenceId,
+      actor_id: input.actorId,
+      actor_name: input.actorName,
+    })
+  } catch (err) {
+    console.error('[notify] failed:', err)
+  }
+}
+
+export async function notifyRole(
+  roles: Array<'admin' | 'manager' | 'member'>,
+  input: Omit<Parameters<typeof notify>[0], 'userIds'>,
+): Promise<void> {
+  try {
+    const service = createServiceClient()
+    const { data } = await service
+      .from('profiles')
+      .select('id')
+      .in('role', roles)
+      .eq('is_active', true)
+    await notify({
+      ...input,
+      userIds: (data ?? []).map((p) => p.id),
+    })
+  } catch (err) {
+    console.error('[notifyRole] failed:', err)
+  }
+}
+
+export async function notifyInboundLead(leadId: string, title: string) {
+  await notifyRole(['admin', 'manager'], {
+    type: 'lead_inbound',
+    title: 'New inbound lead',
+    body: title,
+    referenceType: 'lead',
+    referenceId: leadId,
+  })
+}
+
+export async function notifyBookingCreated(leadId: string, title: string) {
+  await notifyRole(['admin', 'manager'], {
+    type: 'booking_created',
+    title: 'New booking',
+    body: title,
+    referenceType: 'lead',
+    referenceId: leadId,
+  })
+}
+
+export async function notifyBookingCancelled(leadId: string, title: string) {
+  await notifyRole(['admin', 'manager'], {
+    type: 'booking_cancelled',
+    title: 'Booking cancelled',
+    body: title,
+    referenceType: 'lead',
+    referenceId: leadId,
+  })
+}
+
+export async function notifyLeadReplied(userIds: string[], leadId: string, title: string) {
+  await notify({
+    userIds,
+    type: 'lead_replied',
+    title: 'Lead replied',
+    body: title,
+    referenceType: 'lead',
+    referenceId: leadId,
+  })
+}
+
+export async function notifyImportCompleted(userId: string, batchName: string) {
+  await notify({
+    userIds: [userId],
+    type: 'import_completed',
+    title: 'Import completed',
+    body: batchName,
+    referenceType: 'lead',
+  })
+}
+
+export async function notifyEnrollmentAssigned(
+  userId: string,
+  leadId: string,
+  campaignName: string,
+) {
+  await notify({
+    userIds: [userId],
+    type: 'enrollment_assigned',
+    title: 'Outreach assigned',
+    body: campaignName,
+    referenceType: 'lead',
+    referenceId: leadId,
+  })
 }

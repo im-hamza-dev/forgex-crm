@@ -158,6 +158,51 @@ export default async function DashboardPage() {
             subVariant={data.kpis.followUpsDue > 0 ? 'warning' : 'muted'}
           />
         </Link>
+        <KpiCard label="Hot leads" value={data.hotLeads} sub="Score 70+" subVariant="muted" />
+        <KpiCard
+          label="Replies this week"
+          value={data.repliesThisWeek}
+          sub="Outreach replies"
+          subVariant="muted"
+        />
+        <KpiCard
+          label="Meetings booked"
+          value={data.meetingsBooked}
+          sub="Next 7 days"
+          subVariant="muted"
+        />
+        <KpiCard
+          label="Blog subscribes today"
+          value={data.blogSubscribesToday}
+          sub="No inbound alerts"
+          subVariant="muted"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+        <Link
+          href={ROUTES.OUTREACH}
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
+        >
+          <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--color-text-muted)]">
+            Outreach today
+          </p>
+          <p className="text-[28px] font-bold mt-1">{data.outreachDue}</p>
+          <p className="text-[12px] text-[var(--color-text-muted)]">Items due · open queue</p>
+        </Link>
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+          <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--color-text-muted)] mb-2">
+            Upcoming bookings
+          </p>
+          {data.upcomingBookings.length === 0 && (
+            <p className="text-[13px] text-[var(--color-text-muted)]">None in the next 7 days</p>
+          )}
+          {data.upcomingBookings.map((booking) => (
+            <p key={booking.id} className="text-[13px] mb-1">
+              {booking.title} · {new Date(booking.start_at).toLocaleString()}
+            </p>
+          ))}
+        </div>
       </div>
 
       <div className="flex items-center gap-2 mb-6">

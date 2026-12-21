@@ -3,91 +3,47 @@ import type { CreateNotificationInput, NotificationType } from '@/types/notifica
 import { createServiceClient } from '@/lib/supabase/service'
 import { ENV_SERVER } from '@/constants/env.server'
 
-const EMAIL_WORTHY_TYPES = new Set<NotificationType>([
-  // Team notifications
-  'task_assigned',
-  'task_comment_added',
-  'task_overdue',
-  'lead_assigned',
-  'project_member_added',
-  'project_updated',
-  'ticket_opened',
-  'ticket_reply',
-  'calendar_assigned',
-  'team_member_joined',
-  'milestone_completed',
-  // Client notifications
-  'client_doc_sent',
-])
-
-const ALWAYS_SEND_TYPES = new Set<NotificationType>([
+const CLIENT_EMAIL_TYPES = new Set<NotificationType>([
   'client_doc_sent',
   'ticket_reply',
   'ticket_opened',
+  'client_invited',
 ])
-
-type ProfileEmailRow = {
-  email: string | null
-  full_name: string | null
-  updated_at: string | null
-}
 
 export async function sendNotificationEmail(
   input: CreateNotificationInput,
 ): Promise<void> {
-  if (!EMAIL_WORTHY_TYPES.has(input.type)) return
+  if (!CLIENT_EMAIL_TYPES.has(input.type)) return
 
   const service = createServiceClient()
   const { data: profile } = await service
     .from('profiles')
-    .select('email, full_name, updated_at')
+    .select('role')
     .eq('id', input.user_id)
-    .single()
+    .maybeSingle()
 
-  const recipient = profile as ProfileEmailRow | null
-  if (!recipient?.email) {
-    const { data: clientAccount } = await service
-      .from('client_accounts')
-      .select('email, full_name')
-      .eq('auth_user_id', input.user_id)
-      .single()
+  // Team notifications stay in-app only.
+  if (profile?.role && profile.role !== 'client') return
 
-    if (!clientAccount?.email) return
+  const { data: clientAccount } = await service
+    .from('client_accounts')
+    .select('email, full_name')
+    .eq('auth_user_id', input.user_id)
+    .maybeSingle()
 
-    const html = buildEmailHtml({
-      recipientName: clientAccount.full_name ?? 'Valued Client',
-      title: input.title,
-      body: input.body ?? '',
-      actorName: input.actor_name,
-      metadata: input.metadata ?? {},
-      type: input.type,
-    })
-
-    await sendViaProvider({
-      to: clientAccount.email,
-      subject: input.title,
-      html,
-    })
-    return
-  }
-
-  const lastActive = new Date(recipient.updated_at ?? 0)
-  if (!ALWAYS_SEND_TYPES.has(input.type)) {
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
-    if (lastActive > twentyFourHoursAgo) return
-  }
+  if (!clientAccount?.email) return
 
   const html = buildEmailHtml({
-    recipientName: recipient.full_name ?? 'Team Member',
+    recipientName: clientAccount.full_name ?? 'Valued Client',
     title: input.title,
     body: input.body ?? '',
-    actorName: input.actor_name ?? undefined,
+    actorName: input.actor_name,
     metadata: input.metadata ?? {},
     type: input.type,
   })
 
   await sendViaProvider({
-    to: recipient.email,
+    to: clientAccount.email,
     subject: input.title,
     html,
   })

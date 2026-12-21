@@ -43,6 +43,7 @@ const ENTRY_TYPES: CalendarEntryType[] = [
   'deadline',
   'followup',
   'task',
+  'booking',
   'other',
 ]
 
@@ -156,16 +157,41 @@ export async function getCalendarEntries(
     .gte('next_follow_up', startDate)
     .lte('next_follow_up', endDate)
     .not('next_follow_up', 'is', null)
+    .not('outreach_status', 'in', '(raw,enriched)')
 
   for (const lead of leads ?? []) {
     if (!lead.next_follow_up) continue
     systemEntries.push({
       id: `system-lead-${lead.id}`,
-      title: `Follow-up: ${lead.contact_name}`,
+      title: `Follow-up: ${lead.contact_name ?? 'Lead'}`,
       planned_date: dateOnly(lead.next_follow_up),
       entry_type: 'followup',
       source_type: 'lead',
       source_id: lead.id,
+      ...emptySystemFields(),
+    })
+  }
+
+  const { data: bookings } = await service
+    .from('bookings' as never)
+    .select('id, lead_id, title, start_at, attendee_name')
+    .gte('start_at', `${startDate}T00:00:00.000Z`)
+    .lte('start_at', `${endDate}T23:59:59.999Z`)
+
+  for (const booking of (bookings ?? []) as {
+    id: string
+    lead_id: string | null
+    title: string | null
+    start_at: string
+    attendee_name: string | null
+  }[]) {
+    systemEntries.push({
+      id: `system-booking-${booking.id}`,
+      title: booking.title ?? `Booking: ${booking.attendee_name ?? 'Lead'}`,
+      planned_date: dateOnly(booking.start_at),
+      entry_type: 'booking',
+      source_type: 'lead',
+      source_id: booking.lead_id,
       ...emptySystemFields(),
     })
   }

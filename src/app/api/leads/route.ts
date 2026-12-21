@@ -40,6 +40,10 @@ const createSchema = z.object({
   tags: z.array(z.string()).optional(),
   lead_score: z.number().int().min(1).max(10).optional().nullable(),
   description: z.string().max(4000).optional().nullable(),
+  job_title: z.string().optional().nullable(),
+  country: z.string().optional().nullable(),
+  industry: z.string().optional().nullable(),
+  domain: z.string().optional().nullable(),
 })
 
 export async function GET(request: Request) {
@@ -51,7 +55,28 @@ export async function GET(request: Request) {
       assigned_to: searchParams.get('assigned_to') ?? undefined,
       priority: searchParams.get('priority') ?? undefined,
       status: searchParams.get('status') ?? undefined,
+      page: searchParams.get('page')
+        ? Number(searchParams.get('page'))
+        : undefined,
+      pageSize: searchParams.get('pageSize')
+        ? Number(searchParams.get('pageSize'))
+        : undefined,
+      view: (searchParams.get('view') as 'pipeline' | 'prospects' | null) ?? undefined,
+      outreachStatus: searchParams.get('outreachStatus') ?? undefined,
+      minScore: searchParams.get('minScore')
+        ? Number(searchParams.get('minScore'))
+        : undefined,
+      sort: searchParams.get('sort') ?? undefined,
+      maxScore: searchParams.get('maxScore')
+        ? Number(searchParams.get('maxScore'))
+        : undefined,
+      batch: searchParams.get('batch') ?? undefined,
+      country: searchParams.get('country') ?? undefined,
       source: searchParams.get('source') ?? undefined,
+    }
+    if (searchParams.get('counts') === 'stages') {
+      const { getLeadStageCounts } = await import('@/server/leads/leads.server')
+      return ok(await getLeadStageCounts(filters))
     }
     const data = await getLeads(filters)
     return ok(data)
